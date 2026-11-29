@@ -22,7 +22,7 @@ for projects of your own, review cards, notes, achievements and a leaderboard.
 
 ## The beta
 
-Xenon is in beta. Anyone can make an account on the site, and for now accounts are limited to 150.
+Xenon is in beta. Anyone can make an account on the site, and for now accounts are limited to 50.
 
 - Everyone who joins during the beta is a **beta user**, and keeps that role afterwards.
 - It is free during the beta. A subscription is planned for later; its price and what it will include have not
