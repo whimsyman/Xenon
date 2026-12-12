@@ -15,6 +15,17 @@ function words(line) {
 }
 const plain = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
+// A blank reference used to match the first item. Resolve exact names first
+// and require disambiguation if more than one item matches a shorthand.
+function byName(items, ref, kind, names = item => [item.name]) {
+  const want = plain(ref);
+  if (!want) throw new Error(`Enter a ${kind} name or ID.`);
+  const exact = items.filter(item => names(item).some(name => plain(name) === want));
+  const matches = exact.length ? exact : items.filter(item => names(item).some(name => plain(name).includes(want)));
+  if (matches.length > 1) throw new Error(`Several matches for "${ref}". Use the ${kind} ID.`);
+  return matches[0];
+}
+
 const HELP = [
   ['help', 'this list'],
   ['status', 'is Arc online, which server it manages'],
@@ -74,20 +85,21 @@ const consoleCommands = {
     if (!ref) { if (optional) return null; throw new Error('Name a channel, like #general.'); }
     const id = (/^<#(\d+)>$/.exec(ref) || /^(\d{15,})$/.exec(ref) || [])[1];
     if (id && g.channels.cache.has(id)) return g.channels.cache.get(id);
-    const want = plain(ref.replace(/^#/, ''));
+    if (id) throw new Error('No channel with that ID in this server.');
     const all = [...g.channels.cache.values()].filter(c => !c.isThread());
-    const hit = all.find(c => plain(c.name) === want) || all.find(c => plain(c.name).endsWith(want)) || all.find(c => plain(c.name).includes(want));
+    const hit = byName(all, ref, 'channel');
     if (!hit) { if (optional) return null; throw new Error(`No channel called ${ref}.`); }
     return hit;
   },
 
   findRole(ref) {
     const g = this.guild();
+    if (!ref) throw new Error('Enter a role name or ID.');
     const id = (/^<@&(\d+)>$/.exec(ref) || /^(\d{15,})$/.exec(ref) || [])[1];
     if (id && g.roles.cache.has(id)) return g.roles.cache.get(id);
-    const want = plain(ref.replace(/^@/, ''));
+    if (id) throw new Error('No role with that ID in this server.');
     const all = [...g.roles.cache.values()].filter(r => r.id !== g.id);
-    const hit = all.find(r => plain(r.name) === want) || all.find(r => plain(r.name).includes(want));
+    const hit = byName(all, ref, 'role');
     if (!hit) throw new Error(`No role called ${ref}.`);
     return hit;
   },
@@ -98,8 +110,9 @@ const consoleCommands = {
     const id = (/^<@!?(\d+)>$/.exec(ref) || /^(\d{15,})$/.exec(ref) || [])[1];
     if (id) return g.members.fetch(id);
     const want = ref.replace(/^@/, '');
-    const found = await g.members.search({ query: want, limit: 5 });
-    const hit = [...found.values()].find(m => plain(m.displayName) === plain(want) || plain(m.user.username) === plain(want)) || found.first();
+    if (!plain(want)) throw new Error('Enter a member name or ID.');
+    const found = await g.members.search({ query: want, limit: 50 });
+    const hit = byName([...found.values()], want, 'member', m => [m.displayName, m.user.username]);
     if (!hit) throw new Error(`Nobody called ${ref}.`);
     return hit;
   },
@@ -124,8 +137,8 @@ const consoleCommands = {
       }
       case 'servers': return this.status().guilds.map(g => `${g.name}  (${g.members} members)  ${g.id}`);
       case 'use': {
-        const want = plain(rest());
-        const g = this.status().guilds.find(x => x.id === rest() || plain(x.name) === want || plain(x.name).includes(want));
+        const servers = this.status().guilds;
+        const g = servers.find(x => x.id === rest()) || byName(servers, rest(), 'server');
         if (!g) throw new Error(`Arc is not in a server called ${rest()}.`);
         this.select(g.id);
         this.emit({ type: 'status' });

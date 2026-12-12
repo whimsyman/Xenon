@@ -1,0 +1,1 @@
+export{t as playOpening}from"./opening-ITw-mV7D.js";

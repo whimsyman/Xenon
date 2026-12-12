@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-mode="static" data-build="bd0cdc63c469">
+<html lang="en" data-theme="dark" data-mode="static" data-build="1cbb1afbb3ef">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,99 +26,137 @@
   <link rel="manifest" href="app/manifest.json" >
   <link rel="apple-touch-icon" href="app/img/icon-180.png" >
   <meta name="apple-mobile-web-app-title" content="Xenon">
-  <meta name="theme-color" content="#0a0a0b">
-    <script src="app/js/theme.js?v=bd0cdc63c469" ></script>
-  <script type="module" crossorigin src="./assets/login-CHf_9ZiG.js"></script>
+  <meta name="theme-color" content="#090910">
+    <script src="app/js/theme.js?v=1cbb1afbb3ef" ></script>
+  <script type="module" crossorigin src="./assets/login-D4WWGuhl.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/preload-helper-BQUUbbNx.js">
+  <link rel="modulepreload" crossorigin href="./assets/course-icons-BqPzE5s1.js">
   <link rel="modulepreload" crossorigin href="./assets/level-Tw5thE6C.js">
-  <link rel="modulepreload" crossorigin href="./assets/gsap-BG-M8FHJ.js">
-  <link rel="modulepreload" crossorigin href="./assets/smooth-scroll-D4Wgx4HE.js">
   <link rel="modulepreload" crossorigin href="./assets/config-CSkK8X4r.js">
   <link rel="modulepreload" crossorigin href="./assets/certificates-Cs69cUOk.js">
-  <link rel="stylesheet" crossorigin href="./assets/login-CLmk1-8g.css">
+  <link rel="stylesheet" crossorigin href="./assets/login-l106L33G.css">
 </head>
 <body class="login-page fp">
+  <a href="#top" class="fp-skip">Skip to content</a>
   <header class="fp-top">
-    <a class="fp-brand" href="#top" aria-label="Xenon">
-      <span class="brand-tile">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.9 3.75h3.38l4.5 8.25-4.5 8.25H2.9L7.4 12z"/><path d="M21.1 3.75h-3.38L13.22 12l4.5 8.25h3.38L16.6 12z"/><path class="arc" d="M12 8.2q.2 3.5 1.25 3.8q-1.05.3-1.25 3.8q-.2-3.5-1.25-3.8q1.05-.3 1.25-3.8z"/></svg>
-      </span>
-      <span class="brand-name">Xenon</span>
-    </a>
-    <nav class="fp-nav" aria-label="This page">
-      <a class="fp-pill quiet" href="#see">See it work</a>
-      <a class="fp-pill quiet" href="#inside">What is inside</a>
-      <button type="button" class="fp-pill" data-account="login">Sign in</button>
-      <button type="button" class="fp-pill solid" data-account="register" data-cta>Create account</button>
-    </nav>
+    <div class="fp-width">
+      <a class="fp-brand" href="#top" aria-label="Xenon home">
+        <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M35 46h55l128 164h-56z"/><path fill="currentColor" d="M31 210l65-82 27 35-37 47zM134 87l33-41h53l-59 76z"/><path fill="#a796ff" d="M201 110q4 25 27 28-23 4-27 28-3-24-27-28 24-3 27-28Z"/></svg>Xenon
+      </a>
+      <button type="button" class="fp-menu" aria-expanded="false" aria-controls="nav" aria-label="Toggle navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 17h18"/></svg></button>
+      <nav class="fp-nav" id="nav" aria-label="Explore Xenon">
+        <a href="#courses">Courses</a><a href="#see">How it works</a><a href="#try">Practice</a><a href="#faq">FAQ</a>
+      </nav>
+      <div class="fp-access">
+        <button type="button" class="fp-signin" data-account="login">Sign in</button>
+        <button type="button" class="fp-pill" data-account="register"><span data-cta>Create account</span></button>
+      </div>
+    </div>
   </header>
-  <main id="top">
-    <section class="fp-hero">
-      <div class="fp-hero-text">
-        <h1 class="fp-title">Learn to program by writing real code.</h1>
-        <p class="fp-lede">Read a short lesson, then write code that is really compiled and checked against tests. Every milestone ends with a project. <span id="pitch-sync">Your progress follows your account to every device.</span></p>
+  <main id="top" tabindex="-1">
+    <section class="fp-hero fp-width">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div class="fp-copy">
+        <div class="fp-tag"><i></i><span id="beta-label">Interactive courses</span><span id="places" hidden><b id="places-left"></b> spots left</span></div>
+        <h1 class="fp-title">Learn to code<br>by writing it.<span aria-hidden="true"></span></h1>
+        <p class="fp-lede">Work through short lessons, write code in your browser, and see exactly which tests pass.</p>
         <div class="fp-actions">
-          <button type="button" class="fp-pill solid big" data-account="register" data-cta>Create account</button>
-          <a class="fp-pill big" href="#see">Watch it work</a>
+          <button type="button" class="fp-pill solid forward big" data-account="register"><span data-cta>Start learning</span></button>
+          <a class="fp-pill big" id="watch" href="#see"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5 16 10 5 16.5z"/></svg>Watch demo</a>
         </div>
       </div>
-            <div class="fp-mark" id="hero" aria-hidden="true">
-        <svg class="fp-mark-still" viewBox="0 0 256 256">
-          <defs>
-            <linearGradient id="fp-jaw" x1="0" y1="0" x2="0" y2="1"><stop offset=".2" stop-color="var(--display-from)"/><stop offset="1" stop-color="var(--display-to)"/></linearGradient>
-            <radialGradient id="fp-glow"><stop offset="0" stop-color="#8bb4ff" stop-opacity=".55"/><stop offset=".5" stop-color="#6b9ef7" stop-opacity=".14"/><stop offset="1" stop-color="#6b9ef7" stop-opacity="0"/></radialGradient>
-          </defs>
-          <circle cx="128" cy="128" r="120" fill="url(#fp-glow)"/>
-          <path fill="url(#fp-jaw)" d="M31 40h36l48 88-48 88H31l48-88z"/>
-          <path fill="url(#fp-jaw)" d="M225 40h-36l-48 88 48 88h36l-48-88z"/>
-          <path fill="#8bb4ff" d="M128 92q1.6 34.4 11 36q-9.4 1.6-11 36q-1.6-34.4-11-36q9.4-1.6 11-36z"/>
-        </svg>
-      </div>
-            <dl class="fp-stats">
-        <div class="fp-stat" id="places" hidden>
-          <dd><b id="places-left">0</b><span class="of">of <span id="places-cap">0</span></span></dd>
-          <dt>beta places left</dt>
-        </div>
-        <div class="fp-stat"><dd><b>23</b></dd><dt>courses</dt></div>
-        <div class="fp-stat"><dd><b>962</b></dd><dt>lessons</dt></div>
-        <div class="fp-stat"><dd><b>2,088</b></dd><dt>checked tasks</dt></div>
-      </dl>
+      <div class="planet" aria-hidden="true"></div>
+      <button type="button" class="sky-toggle icon-btn" id="sky-toggle" aria-label="Pause stars"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12M13 4v12"/></svg></button>
     </section>
-    <section class="fp-section" id="see">
-      <h2 class="fp-heading">Write it, run it, see it checked.</h2>
+    <section class="fp-section fp-width" id="courses">
+      <div class="directory-head">
+        <div><h2>Courses</h2><span class="course-count">25</span></div>
+        <label class="directory-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+          <input type="search" aria-label="Find a course" placeholder="Find a course…" autocomplete="off" spellcheck="false" id="find-course">
+        </label>
+      </div>
+      <div id="library" data-catalog="[{&quot;id&quot;:&quot;fundamentals&quot;,&quot;title&quot;:&quot;Computer Fundamentals&quot;,&quot;tagline&quot;:&quot;Trace a program from bits in memory to a running process.&quot;,&quot;description&quot;:&quot;Start here, before any language. Where computers came from, from counting machines and the first electronic computers to the phone in your pocket; why everything inside is binary, and how 8, 16, 32 and 64 bits differ; how text, pictures and sound become numbers, and how a letter gets from a program onto the screen; how logic gates add, how a CPU fetches and runs machine code, and how assembly, the first readable languages and today's languages are built on one another; and what an operating system does. Every lesson has interactive demonstrations and quizzes, and short Python exercises that let you build the ideas yourself.&quot;,&quot;glyph&quot;:&quot;01&quot;,&quot;lessons&quot;:34,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;c&quot;,&quot;title&quot;:&quot;C&quot;,&quot;tagline&quot;:&quot;Build command-line tools with explicit control over files, buffers and memory.&quot;,&quot;description&quot;:&quot;C is the language of operating systems, embedded chips and the interpreters of other languages: small, fast, and close to the hardware. Starting from the first program, the course covers types, input and output, decisions, loops, functions and arrays, strings, pointers, memory you allocate and free yourself, structures and linked lists, the bugs C lets you make and how to catch them, bit operations, binary data and files, the preprocessor and programs in several files, function pointers, undefined behaviour, how C turns into assembly, a hash table of your own, and finally the advanced language: variadic functions, struct layout and bit fields, modern C from C11 to C23, error-handling patterns, and threads with atomics, then the practice of real C: dynamic strings, generic containers, dates, command-line tools, safe integer arithmetic and random numbers. Every lesson has checked practice compiled with GCC, and every milestone ends with five projects, from small to large.&quot;,&quot;glyph&quot;:&quot;C&quot;,&quot;lessons&quot;:43,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;assembly&quot;,&quot;title&quot;:&quot;Assembly&quot;,&quot;tagline&quot;:&quot;Trace instructions, registers and branches through small x86-64 programs.&quot;,&quot;description&quot;:&quot;Write programs in the processor's own instructions: x86-64 assembly in Intel syntax with NASM, running on Linux. Starting from a program that prints with a system call, the course covers registers, data, Xenon's print and read routines, arithmetic, multiplying and dividing, bit operations and the flags, how numbers become printed digits, compares and jumps, loops, signed and unsigned conditions, if and switch as the compiler writes them, branch-free code, addressing modes, arrays, strings, the stack, buffers and input, call and ret, the System V calling convention, stack frames, recursion, calling and being called from C, reading compiler output, parsing numbers, optimisation, SIMD, ARM64, and finally floating point with SSE, NASM macros, files through system calls, structures, and bit scanning and atomic instructions, then string instructions, division by magic numbers, jump tables, memory from mmap, and arguments and the environment. Every lesson has checked practice, assembled with NASM and run for real, and every milestone ends with five projects, from small to large.&quot;,&quot;glyph&quot;:&quot;x86&quot;,&quot;lessons&quot;:41,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;cpp&quot;,&quot;title&quot;:&quot;C++&quot;,&quot;tagline&quot;:&quot;Build modern C++ programs with containers, tests and predictable resource lifetimes.&quot;,&quot;description&quot;:&quot;Thirteen milestones that take you from Hello World to templates, concurrency and performance work. Every lesson has checked practice, and every milestone ends with projects.&quot;,&quot;glyph&quot;:&quot;C++&quot;,&quot;lessons&quot;:108,&quot;milestones&quot;:13,&quot;projects&quot;:65},{&quot;id&quot;:&quot;pointers&quot;,&quot;title&quot;:&quot;Pointers and Memory&quot;,&quot;tagline&quot;:&quot;Follow object lifetimes and design storage for a C++ program.&quot;,&quot;description&quot;:&quot;A whole course on the thing that makes C and C++ hard: memory. What an address is, reading and writing through pointers, pointer arithmetic and strides, reinterpreting bytes, structs and offsets, following chains of pointers, the stack, the heap and object lifetime, ownership, leaks, smart pointers and views, and finally writing your own arena, pool and free-list allocators and seeing how virtual memory and pages work. It assumes the first milestones of the C++ course.&quot;,&quot;glyph&quot;:&quot;*p&quot;,&quot;lessons&quot;:30,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;docs&quot;,&quot;title&quot;:&quot;Reading Documentation&quot;,&quot;tagline&quot;:&quot;Turn unfamiliar documentation into a working example and a tested contract.&quot;,&quot;description&quot;:&quot;The skill under every other course: finding the right documentation and reading it precisely. How reference pages are laid out, reading C++ signatures, preconditions and undefined behaviour, cppreference and the standard library's return values, complexity and invalidation rules, Microsoft's Win32 pages with SAL annotations, error codes and versioned structures, Python, MDN and Node documentation, man pages, headers and specifications, and finally turning examples into robust code, checking your understanding with small experiments, coping with docs that are wrong, and writing documentation of your own. The practice has you implement functions exactly as documented, including every edge case. It assumes the C++ course up to classes.&quot;,&quot;glyph&quot;:&quot;DOC&quot;,&quot;lessons&quot;:20,&quot;milestones&quot;:5,&quot;projects&quot;:25},{&quot;id&quot;:&quot;csharp&quot;,&quot;title&quot;:&quot;C#&quot;,&quot;tagline&quot;:&quot;Use .NET collections, asynchronous work and time zones to build practical tools.&quot;,&quot;description&quot;:&quot;Modern C# on .NET, from the first line to a complete, tested application. The course covers types, strings and control flow, methods, collections and LINQ, pattern matching, classes, records, interfaces and inheritance, generics, delegates and events, exceptions and resources, async and await, files and JSON, and how real applications are structured: projects and NuGet, unit tests, dependency injection and desktop UI, and finally the advanced language: operators and indexers, collections in depth, reflection and attributes, Span and performance, regular expressions, and async streams with channels, then LINQ in depth, every kind of pattern, generic math, dates and culture, and variance. Practice compiles and runs on .NET 9 from your browser.&quot;,&quot;glyph&quot;:&quot;C#&quot;,&quot;lessons&quot;:41,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;gamedev&quot;,&quot;title&quot;:&quot;Game Development &amp; Low-Level Programming&quot;,&quot;tagline&quot;:&quot;Build the systems behind a game, from timed updates to user-created content.&quot;,&quot;description&quot;:&quot;What a computer is really doing when a game runs: bits, memory and addresses, the CPU and assembly, Windows and its processes, debuggers, game engines, modding and the kernel. You read, experiment with live simulations, and build real projects in Visual Studio. It assumes the first milestones of the C++ course.&quot;,&quot;glyph&quot;:&quot;GD&quot;,&quot;lessons&quot;:154,&quot;milestones&quot;:18,&quot;projects&quot;:90},{&quot;id&quot;:&quot;java&quot;,&quot;title&quot;:&quot;Java&quot;,&quot;tagline&quot;:&quot;Model a domain with Java types, then query, test and report on its data.&quot;,&quot;description&quot;:&quot;What a first and second computer-science course in Java cover, in modern Java 25: types, control flow and methods, arrays and ArrayList, recursion, classes, inheritance and interfaces, records, enums and sealed types, generics and the collections framework, exceptions and files, algorithm analysis, searching and sorting, linked lists, stacks, queues, hash tables and binary search trees built from scratch, lambdas and streams, threads, and finally the advanced language: nested and anonymous classes, the equals and hashCode contract, annotations and reflection, java.time, and binary data, then regular expressions, CompletableFuture and virtual threads, collectors, exact money arithmetic and locales. Practice compiles and runs in your browser.&quot;,&quot;glyph&quot;:&quot;Jv&quot;,&quot;lessons&quot;:40,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;python&quot;,&quot;title&quot;:&quot;Python&quot;,&quot;tagline&quot;:&quot;Write scripts, test functions and save data in a small SQLite application.&quot;,&quot;description&quot;:&quot;The fastest language to get an idea working in. Starting from the first line, the course covers values, strings and collections, loops and functions, modules and files, classes and errors, the idioms that make Python code short and clear, working with text, CSV, JSON and dates to automate real tasks, and finally the advanced language: decorators, context managers, descriptors, pattern matching, threads and asyncio, and then the practice of real projects: logging, testing with mocks, generic types, binary data, databases and packaging. Every lesson has checked practice that runs real Python 3.13, and every milestone ends with five projects, from small to large.&quot;,&quot;glyph&quot;:&quot;Py&quot;,&quot;lessons&quot;:42,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;apis&quot;,&quot;title&quot;:&quot;Working with APIs&quot;,&quot;tagline&quot;:&quot;Connect a Python program to documented services and handle responses reliably.&quot;,&quot;description&quot;:&quot;How programs talk to other programs, in Python: HTTP requests and JSON, reading an API's documentation, API keys, tokens and OAuth with PKCE, signed requests, paging, rate limits, retries with backoff, idempotency and caching, receiving and verifying webhooks, joining two services together with mapping, incremental sync and failure handling, and finally calling C libraries with ctypes. The practice uses small fake servers, so every task runs anywhere and every edge case can be tested; each milestone ends with five projects, from small to large. It assumes the Python course.&quot;,&quot;glyph&quot;:&quot;API&quot;,&quot;lessons&quot;:30,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;lua&quot;,&quot;title&quot;:&quot;Lua&quot;,&quot;tagline&quot;:&quot;Script a game loop using tables, callbacks and scheduled events.&quot;,&quot;description&quot;:&quot;Lua is small, fast and made to live inside other programs: games, game engines, editors, databases and network tools use it for their scripting. Starting from the first line, the course covers values and types, numbers, strings and input, decisions and loops, the table (Lua's one data structure, used as list, dictionary, record and object), functions, closures and recursion, the string library and Lua patterns, metatables, classes and inheritance, modules, errors, iterators, coroutines, files, how Lua is embedded in a C program, and finally sandboxes for untrusted code, weak tables and the garbage collector, and bitwise operators and binary data, then data structures, functional style, serialisation and JSON, object patterns and performance. Every lesson has checked practice that runs real Lua 5.4, and every milestone ends with five projects, from small to large.&quot;,&quot;glyph&quot;:&quot;Lua&quot;,&quot;lessons&quot;:38,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;javascript&quot;,&quot;title&quot;:&quot;JavaScript and TypeScript&quot;,&quot;tagline&quot;:&quot;Make interactive browser programs and model their state in JavaScript and TypeScript.&quot;,&quot;description&quot;:&quot;From the basics of the language to typed, structured programs that run in the browser and on the server. The course covers values and control flow, functions, arrays and objects, classes, errors and modules, asynchronous code with promises and async/await, TypeScript's type system, and the browser: the DOM, events, storage and tooling, a complete web app, and finally the advanced language: regular expressions, Proxy and Symbols, BigInt, dates and Intl, TypeScript’s computed types, and Node.js, then binary data, async generators, cancellation, testing and immutable data. Practice runs in a sandbox in your browser, with TypeScript type-checked as you type.&quot;,&quot;glyph&quot;:&quot;JS&quot;,&quot;lessons&quot;:41,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;rust&quot;,&quot;title&quot;:&quot;Rust&quot;,&quot;tagline&quot;:&quot;Use ownership, traits and explicit errors to build reliable data tools.&quot;,&quot;description&quot;:&quot;Rust from the first program to safe concurrency: Cargo, types and expressions, ownership, borrowing and slices, structs, enums and pattern matching, vectors, strings and hash maps, error handling with Result, modules and tests, generics and traits, lifetimes and trait objects, closures and iterators, smart pointers, threads, channels and shared state, a complete command-line tool, and finally the advanced language: macros, Deref and Cow, unsafe code and FFI, files and processes, and type-state with PhantomData, then error types, operators and conversions, collections, advanced traits and parsers. Best after a first language; the C++ memory milestones make the ownership rules feel familiar. Practice compiles and runs in your browser.&quot;,&quot;glyph&quot;:&quot;Rs&quot;,&quot;lessons&quot;:40,&quot;milestones&quot;:8,&quot;projects&quot;:40},{&quot;id&quot;:&quot;dsa&quot;,&quot;title&quot;:&quot;Data Structures and Algorithms&quot;,&quot;tagline&quot;:&quot;Choose a data structure, explain its cost and test it on awkward inputs.&quot;,&quot;description&quot;:&quot;Lists, trees, graphs, hashing, sorting and dynamic programming, each built from scratch in C++ and then measured. You learn how to reason about running time, build every classic structure yourself, and choose the right one for a problem, finishing with a spelling checker built on a trie and edit distance. It assumes the first milestones of the C++ course: functions, classes, vectors, references and templates.&quot;,&quot;glyph&quot;:&quot;DSA&quot;,&quot;lessons&quot;:30,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;raylib&quot;,&quot;title&quot;:&quot;Game Programming with raylib&quot;,&quot;tagline&quot;:&quot;Build a playable 2D game with predictable input, timing and saved state.&quot;,&quot;description&quot;:&quot;raylib opens a window, draws shapes, sprites, text and 3D models, plays sounds and reads input, all from a few plain C functions. The course builds a series of small complete games and the game-programming ideas behind them: the game loop, frame time, sprites and animation, collision and platformer physics, cameras, tile maps, enemies and pathfinding, a first 3D scene, shaders, saving and packaging. It assumes the first milestones of the C++ course. You build the games in Visual Studio; the practice on the site checks the game logic inside them.&quot;,&quot;glyph&quot;:&quot;RL&quot;,&quot;lessons&quot;:28,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;winapi&quot;,&quot;title&quot;:&quot;Windows Programming with the Win32 API&quot;,&quot;tagline&quot;:&quot;Practice Windows application concepts through small C++ models and utilities.&quot;,&quot;description&quot;:&quot;A full course on the Windows API in C++: handles, errors and Unicode strings, windows and the message loop, painting, input, menus and resources, controls and dialogs, high DPI, Direct2D and DirectWrite, files, the registry, processes and threads, the clipboard and the shell, and packaging, a text editor and a file finder, and then deeper system topics: virtual memory, the console, overlapped I/O and completion ports, services, access tokens and privileges, and COM. It assumes the first milestones of the C++ course. You build the programs in Visual Studio; the practice on the site checks the logic inside them.&quot;,&quot;glyph&quot;:&quot;W32&quot;,&quot;lessons&quot;:33,&quot;milestones&quot;:7,&quot;projects&quot;:35},{&quot;id&quot;:&quot;networking&quot;,&quot;title&quot;:&quot;Networking&quot;,&quot;tagline&quot;:&quot;Model how timing and message delivery affect a real-time multiplayer game.&quot;,&quot;description&quot;:&quot;How computers talk across networks, and how to write programs that do it: layers and packets, IP addresses and subnets, DNS, TCP and UDP, routing, the socket API, byte order, serving many connections, HTTP by hand, URLs, a tiny web server and what TLS does, capturing and decoding packets from Ethernet up, reliable messaging over UDP with sequence numbers and acknowledgements, and the techniques behind multiplayer games: snapshots, delta compression, interpolation, client-side prediction and lag compensation. It assumes the C++ course.&quot;,&quot;glyph&quot;:&quot;NET&quot;,&quot;lessons&quot;:30,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;ipc&quot;,&quot;title&quot;:&quot;Processes and Communication&quot;,&quot;tagline&quot;:&quot;Coordinate independent workers and reproduce message sequences in local simulations.&quot;,&quot;description&quot;:&quot;How separate programs on one Windows machine cooperate: what a process is, starting and supervising them, job objects, standard streams, anonymous and named pipes, message framing, serving many clients, overlapped I/O, shared memory with file mappings, ring buffers and seqlocks, named events, mutexes and semaphores, window messages between programs, deadlocks, local sockets, protocol design and serialisation, and securing it all. It ends with single-instance apps, worker processes, out-of-process plugins and a full client and server. It assumes the C++ course and the first milestones of the Win32 API course.&quot;,&quot;glyph&quot;:&quot;IPC&quot;,&quot;lessons&quot;:30,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;imgui&quot;,&quot;title&quot;:&quot;Tool Interfaces with Dear ImGui&quot;,&quot;tagline&quot;:&quot;Build editor tools with immediate-mode controls, selection and undo.&quot;,&quot;description&quot;:&quot;Dear ImGui builds interfaces in a few lines of code inside any game or tool. The course covers setting it up with a graphics back end, every common widget, layout, tables, trees, menus, popups, docking and styling, then the data views tools need, and finishes with a complete level editor and an in-game profiler. It assumes the first milestones of the C++ course. You build the interfaces in Visual Studio; the practice on the site checks the logic inside them.&quot;,&quot;glyph&quot;:&quot;Im&quot;,&quot;lessons&quot;:29,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;dll&quot;,&quot;title&quot;:&quot;DLLs and Modular Programs&quot;,&quot;tagline&quot;:&quot;Design stable interfaces and preserve application state across library versions.&quot;,&quot;description&quot;:&quot;Everything about dynamic-link libraries in your own software: exporting functions and classes, import libraries, run-time loading, the loader and its search order, DllMain and its rules, designing stable interfaces across versions, plugin systems and hot reloading during development. It assumes the first milestones of the C++ course. You build the real DLLs in Visual Studio; the practice on the site checks the logic behind each idea.&quot;,&quot;glyph&quot;:&quot;DLL&quot;,&quot;lessons&quot;:28,&quot;milestones&quot;:5,&quot;projects&quot;:25},{&quot;id&quot;:&quot;reveng&quot;,&quot;title&quot;:&quot;Reverse Engineering&quot;,&quot;tagline&quot;:&quot;Document the structure of sample files and verify your interpretation with round trips.&quot;,&quot;description&quot;:&quot;How to understand a program from its compiled form: the ground rules, the tools, the PE file format, reading x64 disassembly of functions, loops, structs and C++ classes, debuggers from the inside, tracing and finding where data is used, patching and hooking programs you build yourself, and writing your own pattern scanner, memory scanner, disassembler and symbol lookup. It ends with reversing a file format, a protocol and a small virtual machine the course provides. Every target is a program you compiled yourself or one the course gives you. It assumes the C++ course and some x64 assembly (the Assembly course or the Game Development course's milestone 7).&quot;,&quot;glyph&quot;:&quot;RE&quot;,&quot;lessons&quot;:30,&quot;milestones&quot;:6,&quot;projects&quot;:30},{&quot;id&quot;:&quot;kernel&quot;,&quot;title&quot;:&quot;Windows Kernel Driver Development&quot;,&quot;tagline&quot;:&quot;Study Windows driver concepts with classroom models and package documentation.&quot;,&quot;description&quot;:&quot;An educational course on the Windows kernel and the Windows Driver Kit, done entirely in a virtual machine: kernel architecture, a safe lab with kernel debugging, the I/O model, IOCTLs and a user-mode client, kernel memory, IRQLs and locks, DPCs and work items, observing the system through documented notifications, Driver Verifier, static analysis, secure driver design and signing. The drivers you write only echo, count and log; nothing here touches other programs. It assumes the C++ course and the Win32 API course. You build and run the drivers in a virtual machine; the practice on the site checks the logic inside them.&quot;,&quot;glyph&quot;:&quot;KD&quot;,&quot;lessons&quot;:22,&quot;milestones&quot;:5,&quot;projects&quot;:25},{&quot;id&quot;:&quot;dataviz&quot;,&quot;title&quot;:&quot;Data Visualization&quot;,&quot;tagline&quot;:&quot;Turn measurements into SVG charts people can read and check.&quot;,&quot;description&quot;:&quot;Build charts out of ordinary JavaScript data. Learn how a domain becomes a coordinate, how gaps affect the story of a line, and how readers can check every plotted value. Each project runs in the browser without a chart library.&quot;,&quot;glyph&quot;:&quot;DV&quot;,&quot;lessons&quot;:6,&quot;milestones&quot;:3,&quot;projects&quot;:3},{&quot;id&quot;:&quot;testing&quot;,&quot;title&quot;:&quot;Software Testing&quot;,&quot;tagline&quot;:&quot;Catch the bugs that pass the obvious tests.&quot;,&quot;description&quot;:&quot;Build a JavaScript test runner, challenge a reservation calendar with deliberately broken functions, and replay ticket sales to find the first moment a queue goes wrong. Practice includes both working and faulty implementations.&quot;,&quot;glyph&quot;:&quot;QA&quot;,&quot;lessons&quot;:6,&quot;milestones&quot;:3,&quot;projects&quot;:3}]"></div>
+      <div class="directory-foot">
+        <span id="search-status" role="status">974 lessons · 2,106 coding challenges</span>
+        <button type="button" id="more" aria-controls="library" aria-expanded="false">View all courses</button>
+      </div>
+    </section>
+    <section class="fp-section fp-width fp-split" id="see">
+      <div>
+        <h2>How it works</h2>
+        <ol class="fp-steps">
+          <li><b>Read the example</b>Each lesson introduces a concept with code you can run and change.</li>
+          <li><b>Write your solution</b>Run the tests. Compare what your program printed with what each test expected.</li>
+          <li><b>Build a project</b>Combine what you’ve learned in a larger program, one milestone at a time.</li>
+        </ol>
+      </div>
       <figure class="signin-demo fp-demo">
-        <div class="demo-frame">
-          <video id="demo"  muted loop playsinline preload="metadata" poster="app/media/xenon-demo.jpg" aria-label="A short look at Xenon: a lesson example is run, then a practice task is written and checked against its tests until it passes">
-            <source src="app/media/xenon-demo.webm" type="video/webm" >
-            <source src="app/media/xenon-demo.mp4" type="video/mp4" >
-          </video>
-          <button type="button" class="demo-toggle" id="demo-toggle" aria-label="Pause the video"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M8 5v14M16 5v14"/><path class="i-play" d="M7 4.5v15l12-7.5z"/></svg></button>
-        </div>
-        <figcaption>No sound. A lesson example runs, then a task is written and checked against its tests.</figcaption>
-      </figure>
-    </section>
-    <section class="fp-section" id="inside">
-      <h2 class="fp-heading">What is inside.</h2>
-      <dl class="signin-facts fp-facts">
-        <dt>languages</dt>
-        <dd>C++, C, C#, Java, Python, JavaScript and TypeScript, Rust, Lua, x86-64 assembly</dd>
-        <dt>also</dt>
-        <dd>How computers work, data structures and algorithms, game development, raylib, the Win32 API, Dear ImGui, DLLs, Windows kernel drivers</dd>
-        <dt>in the box</dt>
-        <dd>A code editor with completion and live error checking, a terminal, a Playground for your own projects, review cards, notes, a leaderboard</dd>
-        <dt id="beta-label" hidden>beta</dt>
-        <dd id="beta-line" hidden></dd>
-      </dl>
-    </section>
-    <section class="fp-section fp-last">
-      <h2 class="fp-heading">Pick a language and write your first program.</h2>
-      <div class="fp-actions">
-        <button type="button" class="fp-pill solid big" data-account="register" data-cta>Create account</button>
-        <button type="button" class="fp-pill big" data-account="login">Sign in</button>
+          <div class="demo-frame">
+            <video id="demo"  muted playsinline controls preload="none" poster="app/media/xenon-demo.jpg" aria-label="Animated walkthrough of changing score from 5 to 21 to pass a JavaScript test">
+              <source src="app/media/xenon-demo.webm" type="video/webm" >
+              <source src="app/media/xenon-demo.mp4" type="video/mp4" >
+            </video>
+            <details class="transcript"><summary>Read the walkthrough</summary><p>Run the program with score set to 5. The test expects 42, but the program doubles 5 and prints 10. Change score to 21 and run it again. This time it prints 42 and the test passes.</p></details>
+          </div>
+        </figure>
       </div>
+    </section>
+    <section class="fp-section fp-width fp-split" id="try">
+      <div>
+        <h2>Make it print 42</h2>
+        <p>The program doubles a number. Change the value of <code>score</code>, then run the code to check your answer.</p>
+        <button class="fp-pill forward" data-preview="javascript">Explore JavaScript</button>
+      </div>
+      <form class="fp-console" id="example">
+        <div><span class="lang javascript"></span> first.js <button class="run"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5 16 10 5 16.5z"/></svg>Run</button></div>
+        <label><span>1</span> <strong>const</strong> score = <input id="score" aria-label="Value of score" type="text" size="4" inputmode="numeric" value="5" maxlength="4" autocomplete="off">;</label>
+        <div><span>2</span> console.<b>log</b>(score * <em>2</em>);</div>
+        <output id="result" for="score">Output will appear here.</output>
+      </form>
+    </section>
+    <section class="fp-section fp-width fp-split" id="waves">
+      <div>
+        <h2>Draw a wave</h2>
+        <p>The first number controls how often the wave repeats. The second sets its height. Try changing <code>2</code> to <code>4</code>, then press Run.</p>
+        <a class="fp-pill" href="#courses">Browse courses</a>
+      </div>
+      <form class="plot" id="plot" aria-label="Interactive JavaScript wave example">
+        <div class="plot-tools">
+          <span class="filename"><i class="lang javascript" aria-hidden="true"></i>wave.js</span>
+          <button type="reset" class="icon-btn" title="Reset values" aria-label="Reset values"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4v6h6M4 10a8.5 8.5 0 1 1 2 8"/></svg></button>
+          <button class="run" title="Run (Ctrl or Command + Enter)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5 16 10 5 16.5z"/></svg>Run</button>
+        </div>
+        <div class="source">
+          <div class="comment">// Edit the numbers and run</div>
+          <div><strong>function</strong> <b>wave</b>(x, t) {</div>
+          <div>  <strong>return</strong> Math.<b>sin</b>(x * <input id="frequency" aria-label="Frequency, 1 to 9" type="text" inputmode="numeric" pattern="[1-9]" maxlength="1" size="1" required value="2" autocomplete="off"> + t) * <input id="height" aria-label="Amplitude, 1 to 60" type="text" inputmode="numeric" pattern="([1-9]|[1-5][0-9]|60)" maxlength="2" size="2" required value="48" autocomplete="off">;</div>
+          <div>}</div>
+          <div><b>plot</b>(wave);</div>
+        </div>
+        <div class="plot-output">
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <output id="plot-label" for="frequency height">Output</output>
+          <button type="button" class="icon-btn" id="motion" aria-label="Pause animation"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12M13 4v12"/></svg></button>
+        </div>
+      </form>
+    </section>
+    <section class="fp-section fp-width" id="faq">
+      <h2>Frequently asked questions</h2>
+      <details><summary>Do I need programming experience?</summary><p>No. Start with Python or JavaScript for a first language, or choose Computer Fundamentals to learn how a computer works.</p></details>
+      <details><summary>What do I need to install?</summary><p>Nothing. Lessons, the code editor and tests run from your browser. A laptop or desktop gives you more room to code. Some languages need an internet connection to compile.</p></details>
+      <details><summary>Where is my progress saved?</summary><p id="pitch-sync">Your progress and code follow your account across devices. Sign in with the same username to continue.</p></details>
+      <details id="beta-info" hidden><summary>How does the beta work?</summary><p id="beta-line"></p></details>
+      <details><summary>Can I earn a certificate?</summary><p>Yes. Complete all the lessons, tasks and projects in a course to unlock its certificate. You can print it or share the verification link.</p></details>
     </section>
   </main>
-  <footer class="fp-foot"><span class="mono">xenon v1.0.0</span></footer>
+  <footer class="fp-width fp-foot"><a href="#top">Xenon</a><span id="app-version">Web v1.0.0</span><a href="#courses">Courses</a><a href="#faq">FAQ</a><a href="#top">Back to top ↑</a></footer>
+  <dialog class="fp-account course-preview" id="preview" aria-labelledby="preview-title">
+    <button type="button" class="fp-close" data-close aria-label="Close">×</button>
+    <h2 id="preview-title"></h2><p id="preview-copy"></p><p id="preview-counts"></p>
+    <details id="preview-detail"><summary>What you'll learn</summary><p id="preview-description"></p></details>
+    <button class="fp-pill solid forward" id="preview-start"><span data-cta>Start course</span></button>
+  </dialog>
     <dialog class="fp-account" id="account" aria-label="Your account">
     <button type="button" class="fp-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         <div class="signin-form fp-account-body">
@@ -136,9 +174,9 @@
       <div id="account-fields">
       <label for="username">Username</label>
       <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required>
-      <label for="password">Password</label>
+      <label for="password">Password <small id="pw-hint" hidden>8 characters minimum</small></label>
       <div class="pw">
-        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required>
+        <input id="password" aria-describedby="pw-hint" name="password" type="password" autocomplete="current-password" maxlength="200" required>
         <button type="button" class="pw-show" id="show" aria-label="Show the password">Show</button>
       </div>
       <div id="again" hidden>
@@ -164,6 +202,6 @@
     <p class="login-foot" id="ask">No account yet? Ask the person who runs this site for one.</p>
     </div>
   </dialog>
-  <script src="app/js/visit.js?v=bd0cdc63c469" data-page="/" ></script>
+  <script src="app/js/visit.js?v=1cbb1afbb3ef" data-page="/" ></script>
 </body>
 </html>

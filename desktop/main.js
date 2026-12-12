@@ -39,13 +39,13 @@ const PARTITION = 'persist:cairn';
 const FRAME = process.platform === 'win32' ? 'overlay' : process.platform === 'darwin' ? 'inset' : 'native';
 const HEADER = 56;      // the site header's height, until a page reports its own
 
-const LOCAL_PAGES = ['offline.html', 'find.html'].map(name => pathToFileURL(path.join(__dirname, name)).href);
-const isLocal = url => LOCAL_PAGES.some(page => String(url).split(/[?#]/)[0] === page);
+const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
+const isOffline = url => String(url).split(/[?#]/)[0] === OFFLINE;
 const inSite = url => { try { return new URL(url).origin === ORIGIN; } catch { return false; } };
 const outside = url => { if (/^https?:/.test(url)) shell.openExternal(url); };
 // Signing in with Discord or GitHub passes through these sites and comes back to Xenon, so they stay in the window
 // (in the normal browser the sign-in would end up there, not in the app).
-const SIGN_IN_HOSTS = [/^(.+.)?discord.com$/, /^github.com$/, /^(.+.)?supabase.co$/];
+const SIGN_IN_HOSTS = [/^(?:.+\.)?discord\.com$/, /^github\.com$/, /^(?:.+\.)?supabase\.co$/];
 const signingIn = url => { try { const u = new URL(url); return u.protocol === 'https:' && SIGN_IN_HOSTS.some(re => re.test(u.hostname)); } catch { return false; } };
 
 app.setName('Xenon');
@@ -82,7 +82,7 @@ const remember = patch => { state = { ...state, ...patch }; writeJson(stateFile(
 const windows = new Map();      // BrowserWindow -> { find, header, closing }
 let lastFocused = null;
 const current = () => (lastFocused && !lastFocused.isDestroyed() ? lastFocused : [...windows.keys()].find(w => !w.isDestroyed()) || null);
-const colours = theme => (theme === 'light' ? { back: '#f7f0e7', ink: '#2a1f18' } : { back: '#1d1815', ink: '#f2e8dc' });
+const colours = theme => (theme === 'light' ? { back: '#fafaff', ink: '#181725' } : { back: '#090910', ink: '#f4f4fb' });
 
 function saveBounds(win) {
   if (!win || win.isDestroyed()) return;
@@ -97,6 +97,7 @@ function applyTheme(theme, page = {}) {
   for (const [win, record] of windows) {
     if (win.isDestroyed()) continue;
     win.setBackgroundColor(back);
+    if (record.find && !record.find.webContents.isDestroyed()) record.find.webContents.send('find:theme', theme);
     if (FRAME === 'overlay') { try { win.setTitleBarOverlay({ color: '#00000000', symbolColor: ink, height: record.header }); } catch { /* an older Windows */ } }
   }
   if (theme !== state.theme) remember({ theme });
@@ -113,8 +114,32 @@ const tell = (win, name, data) => { if (win && !win.isDestroyed()) win.webConten
 
 function showOffline(win) {
   if (!win || win.isDestroyed()) return;
-  win.loadFile(path.join(__dirname, 'offline.html'), { query: { site: SITE, theme: state.theme, frame: FRAME } }).catch(() => {});
+  win.loadFile(path.join(__dirname, 'offline.html'), { query: { theme: state.theme, frame: FRAME } }).catch(() => {});
 }
+
+// The local fallback cannot fetch URLs. Only the configured Xenon host is
+// checked here. Do not replay a failed OAuth callback or its query string.
+ipcMain.handle('xenon:retry', async (event, automatic) => {
+  const win = sender(event);
+  if (!win || !isOffline(event.senderFrame.url)) return false;
+  const record = windows.get(win);
+  const web = win.webContents;
+  if (record.retrying || record.closing) return false;
+  record.retrying = true;
+  try {
+    if (automatic) {
+      const response = await web.session.fetch(SITE, {
+        cache: 'no-store', credentials: 'omit', redirect: 'manual', signal: AbortSignal.timeout(6000),
+      });
+      await response.body?.cancel();
+      if (!response.ok && ![301, 302, 303, 307, 308].includes(response.status)) return false;
+    }
+    if (win.isDestroyed() || record.closing || !isOffline(web.getURL())) return false;
+    web.loadURL(SITE + record.route).catch(() => {});
+    return true;
+  } catch { return false; }
+  finally { record.retrying = false; }
+});
 
 function routeFromArgs(argv) {
   const arg = (argv || []).find(a => a.startsWith('--route='));
@@ -147,7 +172,7 @@ function createWindow({ route = '', url = '' } = {}) {
       preload: path.join(__dirname, 'preload.js'),
     },
   });
-  const record = { find: null, header: HEADER, closing: false };
+  const record = { find: null, search: null, header: HEADER, closing: false, route: '', retrying: false };
   windows.set(win, record);
   lastFocused = win;
   if (!beside && saved.maximized) win.maximize();
@@ -172,7 +197,11 @@ function createWindow({ route = '', url = '' } = {}) {
       new Promise(resolve => setTimeout(resolve, 1500)),
     ]).then(finish, finish);
   });
-  win.on('closed', () => { windows.delete(win); if (lastFocused === win) lastFocused = null; });
+  win.on('closed', () => {
+    if (record.find && !record.find.webContents.isDestroyed()) record.find.webContents.close();
+    windows.delete(win);
+    if (lastFocused === win) lastFocused = null;
+  });
 
   // Xenon's own pages stay in the app: a plain click in the same window, Ctrl-click or a middle click in a new one.
   // Everything else opens in the normal browser.
@@ -182,7 +211,16 @@ function createWindow({ route = '', url = '' } = {}) {
     else web.loadURL(target);
     return { action: 'deny' };
   });
-  web.on('will-navigate', (event, target) => { if (!inSite(target) && !isLocal(target) && !signingIn(target)) { event.preventDefault(); outside(target); } });
+  web.on('will-navigate', (event, target) => { if (!inSite(target) && !signingIn(target)) { event.preventDefault(); outside(target); } });
+
+  web.on('did-start-navigation', event => {
+    if (!event.isMainFrame) return;
+    if (!event.isInPlace) closeFind(win);
+    if (inSite(event.url)) {
+      const hash = new URL(event.url).hash;
+      record.route = hash.startsWith('#/') ? hash : '';
+    }
+  });
 
   // No connection and nothing kept on this computer, or the site is down: say so, and offer to try again.
   web.on('did-fail-load', (event, code, description, target, isMainFrame) => { if (isMainFrame && code !== -3 && !String(target).startsWith('file:')) showOffline(win); });
@@ -251,8 +289,8 @@ function placeFind(win) {
   const record = windows.get(win);
   if (!record || !record.find || win.isDestroyed()) return;
   const [width] = win.getContentSize();
-  const w = Math.min(380, Math.max(260, width - 36));
-  record.find.setBounds({ x: Math.max(8, width - w - 18), y: record.header + 10, width: w, height: 48 });
+  const w = Math.min(456, Math.max(280, width - 36));
+  record.find.setBounds({ x: Math.max(8, width - w - 18), y: record.header + 10, width: w, height: 54 });
 }
 
 function openFind(win) {
@@ -265,8 +303,14 @@ function openFind(win) {
   record.find = view;
   win.contentView.addChildView(view);
   placeFind(win);
-  view.webContents.loadFile(path.join(__dirname, 'find.html'), { query: { theme: state.theme } }).then(() => { if (record.find === view) view.webContents.focus(); }).catch(() => {});
-  const onFound = (event, result) => { if (record.find === view && !view.webContents.isDestroyed()) view.webContents.send('find:result', { at: result.activeMatchOrdinal, of: result.matches }); };
+  view.webContents.loadFile(path.join(__dirname, 'find.html'), { query: { theme: state.theme } })
+    .then(() => { if (record.find === view) view.webContents.focus(); })
+    .catch(() => { if (record.find === view) closeFind(win); });
+  const onFound = (event, result) => {
+    const search = record.search;
+    if (record.find !== view || !search || result.requestId !== search.id || !result.finalUpdate || view.webContents.isDestroyed()) return;
+    view.webContents.send('find:result', { at: result.activeMatchOrdinal, of: result.matches, serial: search.serial });
+  };
   win.webContents.on('found-in-page', onFound);
   view.webContents.once('destroyed', () => { if (!win.isDestroyed()) win.webContents.removeListener('found-in-page', onFound); });
 }
@@ -276,6 +320,7 @@ function closeFind(win) {
   if (!record || !record.find) return;
   const view = record.find;
   record.find = null;
+  record.search = null;
   if (win.isDestroyed()) return;
   win.webContents.stopFindInPage('clearSelection');
   try { win.contentView.removeChildView(view); } catch { /* already gone */ }
@@ -288,9 +333,12 @@ const windowOfFind = contents => { for (const [win, record] of windows) if (reco
 ipcMain.on('find:query', (event, query) => {
   const win = windowOfFind(event.sender);
   if (!win || win.isDestroyed() || !query || typeof query.text !== 'string') return;
+  const record = windows.get(win);
   const text = query.text.slice(0, 200);
-  if (!text) { win.webContents.stopFindInPage('clearSelection'); event.sender.send('find:result', { at: 0, of: 0 }); return; }
-  win.webContents.findInPage(text, { forward: query.forward !== false, findNext: !query.again });
+  record.search = null;
+  if (!text) { win.webContents.stopFindInPage('clearSelection'); return; }
+  const id = win.webContents.findInPage(text, { forward: query.forward !== false, findNext: !query.again, matchCase: !!query.matchCase });
+  record.search = { id, serial: query.serial };
 });
 ipcMain.on('find:close', event => { const win = windowOfFind(event.sender); if (win) closeFind(win); });
 
@@ -323,8 +371,21 @@ const updateNotice = s => ({ phase: s.phase, version: s.version || '', percent: 
 
 /* ---------- menus ---------- */
 
-function appMenu() {
+// Website builds change independently. The native menu, About panel and
+// preload all report the installed app's package version.
+function configureAbout() {
+  app.setAboutPanelOptions({
+    applicationName: 'Xenon',
+    applicationVersion: app.getVersion(),
+    iconPath: path.join(__dirname, 'build', 'icon.png'),
+    website: SITE,
+  });
+}
+
+function appMenu(popup = false) {
   const on = fn => () => { const win = current(); if (win) fn(win); };
+  const desktopLabel = `Xenon desktop ${app.getVersion()}`;
+  const about = () => app.showAboutPanel();
   const file = [
     { label: 'New window', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow() },
     { label: 'Open file…', accelerator: 'CmdOrCtrl+O', click: on(pickFiles) },
@@ -371,13 +432,16 @@ function appMenu() {
     { label: 'Open Xenon in the browser', click: () => shell.openExternal(SITE) },
     { label: 'Check for updates', click: () => updater.check() },
     { label: 'Get the newest app', click: () => shell.openExternal(DOWNLOADS) },
-    { label: `Xenon desktop ${app.getVersion()}`, enabled: false },
+    { type: 'separator' },
+    { label: 'About Xenon', click: about },
+    { label: desktopLabel, enabled: false },
   ];
   const template = [
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: file }, { label: 'Edit', submenu: edit }, { label: 'View', submenu: view }, { label: 'Go', submenu: goMenu },
     ...(process.platform === 'darwin' ? [{ role: 'windowMenu' }] : []),
     { role: 'help', label: 'Help', submenu: help },
+    ...(popup ? [{ type: 'separator' }, { label: desktopLabel, click: about }] : []),
   ];
   return Menu.buildFromTemplate(template);
 }
@@ -387,13 +451,15 @@ function appMenu() {
 /** The window a message came from, if it came from the top frame of one of ours showing the site or an app page. */
 function sender(event) {
   const frame = event.senderFrame;
-  if (!frame || frame !== event.sender.mainFrame || !(inSite(frame.url) || isLocal(frame.url))) return null;
+  if (!frame || frame !== event.sender.mainFrame || !(inSite(frame.url) || isOffline(frame.url))) return null;
   const win = BrowserWindow.fromWebContents(event.sender);
   return win && windows.has(win) ? win : null;
 }
 
 ipcMain.on('xenon:info', event => {
-  event.returnValue = sender(event) ? { version: app.getVersion(), platform: process.platform, frame: FRAME, state: publicState() } : null;
+  const win = sender(event);
+  event.returnValue = !win ? null : isOffline(event.senderFrame.url) ? { offline: true }
+    : { version: app.getVersion(), platform: process.platform, frame: FRAME, state: publicState() };
 });
 
 // The page says how tall its header is and which theme it shows, so the window buttons fit it.
@@ -412,7 +478,7 @@ ipcMain.on('xenon:menu', (event, at) => {
   if (!win) return;
   const zoom = win.webContents.getZoomFactor();
   const x = Math.round(Number(at && at.x) * zoom), y = Math.round(Number(at && at.y) * zoom);
-  appMenu().popup({ window: win, ...(Number.isFinite(x) && Number.isFinite(y) ? { x, y } : {}) });
+  appMenu(true).popup({ window: win, ...(Number.isFinite(x) && Number.isFinite(y) ? { x, y } : {}) });
 });
 
 ipcMain.on('xenon:do', (event, name, value) => {
@@ -669,6 +735,7 @@ else {
   app.whenReady().then(() => {
     state = { ...state, ...readJson(stateFile(), {}) };
     nativeTheme.themeSource = state.theme === 'light' ? 'light' : 'dark';
+    configureAbout();
     Menu.setApplicationMenu(appMenu());
     const first = createWindow({ route: routeFromArgs(process.argv) });
     const asked = [...filesFromArgs(process.argv, app.isPackaged ? 1 : 2), ...openedEarly.splice(0)];

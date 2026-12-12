@@ -133,7 +133,7 @@ class Arc {
       hasToken: this.hasToken(), connected: !!(c && this.ready), busy: this.busy, membersIntent: this.membersIntent, contentIntent: !!this.contentIntent,
       user: c && c.user ? { id: c.user.id, tag: c.user.tag, avatar: c.user.displayAvatarURL({ size: 64 }) } : null,
       guilds: c ? [...c.guilds.cache.values()].map(g => ({ id: g.id, name: g.name, icon: g.iconURL({ size: 64 }), members: g.memberCount, community: g.features.includes('COMMUNITY') })) : [],
-      guildId: this.config.guildId || '', invite: this.inviteUrl(), log: this.lines.slice(-80),
+      guildId: this.config.guildId || '', invite: this.inviteUrl(), log: this.lines.slice(-300),
     };
   }
 

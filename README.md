@@ -8,13 +8,14 @@ account carries them to every device.
 
 ## What is on it
 
-23 courses, 962 lessons and 2088 checked tasks, each course one path from the first line to
-advanced work:
+Xenon has 25 courses, 974 lessons and 2106 practice tasks and projects.
+Each course includes a portfolio challenge with examples you can use to check your work.
 
 | | |
 |---|---|
 | **Languages** | C++, C, C#, Java, Python, JavaScript and TypeScript, Rust, Lua, x86-64 assembly |
 | **Foundations** | How computers work, data structures and algorithms |
+| **Working with data and code** | Data visualization, software testing, APIs and networking |
 | **Building things** | Game development and low-level programming, raylib, the Win32 API, Dear ImGui, DLLs, Windows kernel drivers |
 
 Around the courses there is a code editor with completion and live error checking, a terminal, a Playground

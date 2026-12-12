@@ -5,7 +5,9 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const info = ipcRenderer.sendSync('xenon:info');
-if (info) {
+if (info && info.offline) {
+  contextBridge.exposeInMainWorld('retryXenon', automatic => ipcRenderer.invoke('xenon:retry', !!automatic));
+} else if (info) {
   const listeners = new Set();
   // The last word on an update is kept: it can arrive before the page has started listening.
   let lastUpdate = null;
@@ -32,6 +34,7 @@ if (info) {
       listeners.add(fn);
       if (lastUpdate) { try { fn('update', lastUpdate); } catch { /* the page's business */ } }
       for (const data of waitingFiles.splice(0)) { try { fn('files', data); } catch { /* the page's business */ } }
+      return () => { listeners.delete(fn); };
     },
     /** This computer's own compilers: what is installed and whether they are in use. { on: true } asks the app's owner first. */
     local: ask => ipcRenderer.invoke('xenon:local', ask && typeof ask === 'object' ? { on: typeof ask.on === 'boolean' ? ask.on : undefined, rescan: !!ask.rescan } : null),

@@ -3,47 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-  <title>Xenon</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>Connection lost · Xenon</title>
   <style>
-    :root { --bg: #1d1815; --ink: #f2e8dc; --muted: #ab9b8c; --faint: #9a897c; --line: #352d27; --accent: #e2a56f; --on: #23170e; }
-    html.light { --bg: #f7f0e7; --ink: #2a1f18; --muted: #6c5a4d; --faint: #76645a; --line: #e7dacb; --accent: #9a5524; --on: #ffffff; }
-    html, body { height: 100%; margin: 0; }
-    body { background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; display: grid; place-items: center; }
-    .drag { position: fixed; inset: 0 0 auto 0; height: 56px; -webkit-app-region: drag; }
-    main { text-align: center; max-width: 440px; padding: 24px; }
-    svg { width: 76px; height: 76px; }
-    .arc { fill: var(--accent); }
-    h1 { font-size: 23px; letter-spacing: -.02em; margin: 22px 0 8px; }
-    p { color: var(--muted); margin: 0 0 22px; }
-    button { font: inherit; font-weight: 600; color: var(--on); background: var(--accent); border: 1px solid transparent; border-radius: 6px; padding: 9px 20px; cursor: pointer; }
-    button:hover { filter: brightness(1.08); }
-    button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-    small { display: block; margin-top: 18px; color: var(--faint); }
+    :root { --bg:#090910; --ink:#f4f4fb; --muted:#b9b9ca; --line:#2c2c3e; --accent:#b4a3ff; --on:#181329; --spark:#97efe9; }
+    html.light { --bg:#fafaff; --ink:#181725; --muted:#545265; --line:#dddceb; --accent:#5642b9; --on:#fff; --spark:#06796f; }
+    html, body { min-height:100%; margin:0; }
+    body { background:var(--bg); color:var(--ink); font:15px/1.55 "Segoe UI",system-ui,sans-serif; min-height:100vh; display:grid; grid-template-rows:56px 1fr; }
+    header { display:flex; align-items:center; gap:7px; padding:0 24px; font-weight:650; font-size:19px; letter-spacing:-.04em; border-bottom:1px solid var(--line); -webkit-app-region:drag; }
+    html.inset header { padding-left:90px; }
+    svg { width:32px; height:32px; }
+    .arc { fill:var(--spark); }
+    main { margin:auto; width:min(390px,100% - 54px); padding:28px 0; }
+    h1 { font-size:32px; line-height:1.2; letter-spacing:-.04em; margin:0 0 14px; }
+    p { color:var(--muted); margin:0 0 24px; }
+    button { font:inherit; font-weight:600; color:var(--on); background:var(--accent); border:0; border-radius:7px; padding:9px 19px; cursor:pointer; }
+    button:disabled { cursor:progress; opacity:.7; }
+    button:hover { filter:brightness(1.07); }
+    button:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+    label { margin-left:16px; font-size:14px; cursor:pointer; }
+    input { accent-color:var(--accent); vertical-align:-2px; }
+    small { display:flex; gap:9px; align-items:center; margin-top:24px; padding-top:15px; border-top:1px solid var(--line); color:var(--muted); font:13px/1.5 Consolas,monospace; }
+    small::before { content:""; width:7px; height:7px; flex:none; border-radius:50%; background:var(--accent); }
+    @media(prefers-reduced-motion:no-preference) {
+      small.working::before { animation:pulse 1s ease-in-out infinite alternate; }
+      @keyframes pulse { to { transform:scale(1.35); opacity:.5; } }
+    }
   </style>
 </head>
 <body>
-  <div class="drag"></div>
-  <main>
+  <header>
     <svg viewBox="0 0 256 256" aria-hidden="true">
-      <path fill="currentColor" d="M31 40h36l48 88-48 88H31l48-88z"/>
-      <path fill="currentColor" d="M225 40h-36l-48 88 48 88h36l-48-88z"/>
-      <path class="arc" d="M128 92q1.6 34.4 11 36q-9.4 1.6-11 36q-1.6-34.4-11-36q9.4-1.6 11-36z"/>
-    </svg>
-    <h1>Xenon cannot be reached</h1>
-    <p>There is no connection, and Xenon has not been saved on this computer yet. Once it has opened with a connection, it keeps a copy and opens without one.</p>
+      <path fill="currentColor" d="M35 46h55l128 164h-56z"/>
+      <path fill="var(--accent)" d="M31 210l65-82 27 35-37 47zM134 87l33-41h53l-59 76z"/>
+      <path class="arc" d="M201 110q4 25 27 28-23 4-27 28-3-24-27-28 24-3 27-28Z"/>
+    </svg>Xenon
+  </header>
+  <main>
+    <h1>We couldn't reach Xenon</h1>
+    <p>This page isn't available offline. Check your connection or try again in a moment. We'll reopen your page when the site responds.</p>
     <button id="retry" autofocus>Try again</button>
-    <small id="status">It will also try again by itself when the connection comes back.</small>
+    <label><input type="checkbox" id="auto" checked> Reconnect automatically</label>
+    <small id="status" role="status"></small>
   </main>
   <script>
     const query = new URLSearchParams(location.search);
     if (query.get('theme') === 'light') document.documentElement.classList.add('light');
-    if (query.get('frame') === 'native') document.querySelector('.drag').remove();
-    const site = new URLSearchParams(location.search).get('site') || 'https://xenon.justloofy.dev/';
-    const go = () => { document.getElementById('status').textContent = 'Connecting…'; location.href = site; };
-    document.getElementById('retry').onclick = go;
-    window.addEventListener('online', go);
-    setInterval(() => { if (navigator.onLine) fetch(site, { mode: 'no-cors', cache: 'no-store' }).then(go, () => {}); }, 15000);
+    if (query.get('frame') === 'inset') document.documentElement.classList.add('inset');
+    const statusLine = document.getElementById('status');
+    const retry = document.getElementById('retry');
+    const auto = document.getElementById('auto');
+    let timer;
+    function schedule() {
+      clearTimeout(timer);
+      statusLine.textContent = !auto.checked ? 'Automatic checks paused.'
+        : navigator.onLine ? 'Checking the site every 15 seconds.' : 'Waiting for a network connection.';
+      if (auto.checked && navigator.onLine) timer = setTimeout(() => check(true), 15000);
+    }
+    async function check(automatic) {
+      if (retry.disabled || (automatic && !auto.checked)) return;
+      clearTimeout(timer);
+      retry.disabled = auto.disabled = true;
+      statusLine.textContent = 'Connecting…';
+      statusLine.classList.add('working');
+      try { if (await window.retryXenon(automatic)) return; } catch { /* handle like a failed check */ }
+      retry.disabled = auto.disabled = false;
+      statusLine.classList.remove('working');
+      schedule();
+    }
+    retry.onclick = () => check(false);
+    auto.onchange = schedule;
+    window.addEventListener('online', () => check(true));
+    window.addEventListener('offline', schedule);
+    schedule();
   </script>
 </body>
 </html>

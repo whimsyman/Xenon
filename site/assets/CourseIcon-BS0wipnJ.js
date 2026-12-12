@@ -1,0 +1,1 @@
+import{t as e}from"./course-icons-BqPzE5s1.js";import{t}from"./jsx-runtime-C3cWAN_r.js";var n=t();function r({id:t}){let[r,i]=e(t);return(0,n.jsx)(`svg`,{viewBox:`0 0 24 24`,"aria-hidden":`true`,className:`course-icon`,style:{"--mark":r},children:(0,n.jsx)(`path`,{d:i})})}export{r as t};
