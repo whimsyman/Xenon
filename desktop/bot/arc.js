@@ -17,6 +17,8 @@
 const fs = require('fs');
 const path = require('path');
 const L = require('./layout');
+const { earnedCalls } = require('./earned');
+const redact = text => String(text).replace(/[\w-]{20,}\.[\w-]{4,}\.[\w-]{20,}/g, '[redacted]');
 const { announcementTarget, announce } = require('./announcements');
 const { directory, selectedGuild, editable } = require('./directory');
 
@@ -30,7 +32,8 @@ class Arc {
    * @param {object} o.secrets      { encrypt(text) -> string, decrypt(string) -> text, available() } (Electron safeStorage)
    * @param {(event: object) => void} o.emit   tells the panel about progress and changes
    */
-  constructor({ dir, secrets, emit }) {
+  constructor({ dir, secrets, emit, service }) {
+    this.service = service; // Optional isolated, single-server Node process.
     this.dir = dir; this.secrets = secrets; this.emit = emit || (() => {});
     this.client = null; this.ready = false; this.membersIntent = false; this.busy = '';
     this.lines = [];
@@ -41,12 +44,17 @@ class Arc {
 
   file() { return path.join(this.dir, 'arc.json'); }
   read() { try { return JSON.parse(fs.readFileSync(this.file(), 'utf8')); } catch { return {}; } }
-  save() { fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(this.file(), JSON.stringify(this.config, null, 1)); }
+  save() {
+    fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    const tmp = this.file() + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(this.config, null, 1), { mode: 0o600 });
+    fs.renameSync(tmp, this.file());
+  }
   hasToken() { return !!this.config.token; }
 
   /** One line of progress: to the panel, and (when building) to the server's own channels. */
   log(text, level = 'info') {
-    const line = { at: new Date().toISOString(), text: String(text), level };
+    const line = { at: new Date().toISOString(), text: redact(text), level };
     this.lines.push(line); if (this.lines.length > 300) this.lines.shift();
     this.emit({ type: 'log', line });
     if (this.logChannel) this.logChannel.send({ content: `${level === 'error' ? '⚠️ ' : ''}${line.text}`.slice(0, 1900), allowedMentions: { parse: [] } }).catch(() => {});
@@ -57,7 +65,7 @@ class Arc {
    * returns the words for the panel. Discord's own "404: Not Found" means the address itself does not exist.
    */
   failed(name, err) {
-    const raw = (err && err.message) || String(err);
+    const raw = redact(err?.message || err);
     const route = err && err.url ? ` (${err.method || ''} ${String(err.url).replace(/^https?:\/\/[^/]+\/api\/v\d+/, '').replace(/\d{15,}/g, ':id')})` : '';
     const words = /^404: Not Found$/.test(raw) ? 'Discord could not find that. It may have been deleted, or Arc asked for it the wrong way.'
       : /Missing Permissions/i.test(raw) ? 'Arc is not allowed to do that here. Check that its role is above the roles and channels it changes.'
@@ -70,6 +78,7 @@ class Arc {
   /* ---------- connecting ---------- */
 
   async connect(token) {
+    if (this.service && token) throw new Error('Use the service environment for credentials.');
     if (token) {
       token = String(token).trim();
       if (!/^[\w-]{20,}\.[\w-]{4,}\.[\w-]{20,}$/.test(token)) throw new Error('That does not look like a bot token. Copy it again from the Bot page of your app on the Discord Developer Portal.');
@@ -78,20 +87,20 @@ class Arc {
         : 'This computer cannot keep the token encrypted, so it was not saved.');
       this.config.token = this.secrets.encrypt(token); this.save();
     }
-    if (!this.config.token) throw new Error('Paste the bot token first.');
+    if (!this.service && !this.config.token) throw new Error('Paste the bot token first.');
     await this.disconnect();
     const { Client, GatewayIntentBits, Partials } = lib();
-    const plain = this.secrets.decrypt(this.config.token);
+    const plain = this.service ? this.service.token() : this.secrets.decrypt(this.config.token);
     const I = GatewayIntentBits;
     const make = (members, content) => new Client({
-      intents: [I.Guilds, I.GuildModeration, I.GuildMessages, I.GuildMessageReactions, I.GuildVoiceStates, I.GuildExpressions,
+      intents: this.service ? [I.Guilds, ...(members ? [I.GuildMembers] : [])] : [I.Guilds, I.GuildModeration, I.GuildMessages, I.GuildMessageReactions, I.GuildVoiceStates, I.GuildExpressions,
         I.GuildScheduledEvents, I.GuildInvites, I.AutoModerationConfiguration, I.AutoModerationExecution,
         ...(members ? [I.GuildMembers] : []), ...(content ? [I.MessageContent] : [])],
       partials: [Partials.GuildMember, Partials.Message, Partials.Channel],
     });
     // Two parts of Discord need switching on for the bot in the Developer Portal: the member list ("Server Members
     // Intent") and other people's message text ("Message Content Intent"). Arc asks for both, and works without them.
-    const tries = [[true, true], [true, false], [false, true], [false, false]];
+    const tries = this.service ? [[true, false], [false, false]] : [[true, true], [true, false], [false, true], [false, false]];
     for (const [k, [members, content]] of tries.entries()) {
       const client = make(members, content);
       try {
@@ -104,21 +113,26 @@ class Arc {
         throw err;
       }
     }
+    if (this.service && !this.client.guilds.cache.has(this.service.guildId)) {
+      await this.disconnect();
+      throw new Error('The service guild is unavailable.');
+    }
     this.ready = true;
+    this.client.on('error', () => this.log('Discord connection error. Check connection status.', 'error'));
     this.wire();
     this.applyPresence();
-    for (const g of this.client.guilds.cache.values()) if (((this.config.auto || {})[g.id]?.commands || []).length) await this.registerGuildCommands(g.id).catch(() => {});
-    this.timer = setInterval(() => this.tick().catch(() => {}), 30000);
-    await this.registerCommands().catch(err => this.log(`Slash commands not registered: ${err.message}`, 'error'));
+    if (!this.service) for (const g of this.client.guilds.cache.values()) if (((this.config.auto || {})[g.id]?.commands || []).length) await this.registerGuildCommands(g.id).catch(() => {});
+    this.timer = setInterval(() => this.tick().catch(() => this.log('Schedule processing failed. Check the settings directory.', 'error')), 30000);
+    if (!this.service) await this.registerCommands().catch(err => this.log(`Slash commands not registered: ${err.message}`, 'error'));
     this.log(`Connected as ${this.client.user.tag}.`);
     this.emit({ type: 'status' });
     return this.status();
   }
 
   async disconnect() {
-    clearInterval(this.timer); this.timer = null;
+    clearInterval(this.timer); this.timer = null; this.earnedPreview = null; this.ready = false;
     if (this.client) { try { await this.client.destroy(); } catch { /* gone */ } }
-    this.client = null; this.ready = false;
+    this.client = null; this.ready = false; this.membersIntent = false; this.contentIntent = false;
     this.emit({ type: 'status' });
   }
 
@@ -126,7 +140,9 @@ class Arc {
 
   inviteUrl() {
     if (!this.client) return '';
-    return `https://discord.com/oauth2/authorize?client_id=${this.client.user.id}&permissions=8&integration_type=0&scope=bot+applications.commands`;
+    const { PermissionsBitField } = lib();
+    const requested = new PermissionsBitField(['ViewChannel', 'ReadMessageHistory', 'SendMessages', 'EmbedLinks', 'AttachFiles']);
+    return `https://discord.com/oauth2/authorize?client_id=${this.client.user.id}&permissions=${requested.bitfield}&integration_type=0&scope=bot+applications.commands`;
   }
 
   status() {
@@ -165,6 +181,23 @@ class Arc {
 
   wire() {
     const c = this.client;
+    if (this.service) {
+      const active = id => this.ready && c === this.client && id === this.service.guildId;
+      c.on('guildMemberAdd', m => { if (active(m.guild.id)) this.onJoin(m).catch(() => this.log('Join automation failed.', 'error')); });
+      c.on('guildMemberRemove', m => {
+        if (!active(m.guild.id)) return;
+        this.onLeave(m).catch(() => this.log('Leave automation failed.', 'error'));
+      });
+      c.on('interactionCreate', i => {
+        if (!active(i.guildId)) return;
+        this.onAutomation(i).then(done => {
+          if (done) return;
+          if (i.isChatInputCommand() && i.commandName === 'xenon') return this.interaction(i);
+          return i.reply({ content: 'Open the desktop panel for this action.', ephemeral: true });
+        }).catch(() => this.log('Discord interaction failed.', 'error'));
+      });
+      return;
+    }
     c.on('guildCreate', () => this.emit({ type: 'status' }));
     c.on('guildDelete', () => this.emit({ type: 'status' }));
     c.on('guildMemberAdd', m => { this.modlog(m.guild, `📥 ${m.user.tag} joined (${m.guild.memberCount} members).`); this.onJoin(m).catch(() => {}); directory(this, m.guild).change(m); });
@@ -218,7 +251,14 @@ class Arc {
     if (i.isChatInputCommand() && i.commandName === 'xenon') {
       const embed = new EmbedBuilder().setTitle('Xenon ⚡').setURL(L.SITE).setColor(0x6b9ef7)
         .setDescription(`Learn to program by writing real code: short lessons, code that is really compiled and checked, projects and certificates.\n\n**Start here:** ${L.SITE}`);
-      return i.reply({ embeds: [embed] });
+      const earned = this.config.auto?.[i.guildId]?.earned;
+      if (!earned?.enabled) return i.reply({ embeds: [embed] });
+      const { ButtonBuilder, ButtonStyle } = lib();
+      const joined = earned.members.includes(i.user.id);
+      const button = new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(joined ? 'arc-earn-out' : 'arc-earn-in')
+        .setLabel(joined ? 'Opt out of earned roles' : 'Opt in to earned roles');
+      return i.reply({ embeds: [embed], ephemeral: true, components: [new ActionRowBuilder().addComponents(button)],
+        content: 'Opting in lets the owner link your Discord ID to your Xenon account and display achievements or certificates as roles in this server. Opting out deletes the link and stops future grants.' });
     }
     if (i.isChatInputCommand() && i.commandName === 'arc') {
       if (!i.guild || i.user.id !== i.guild.ownerId) return i.reply({ content: 'Only the owner of this server can use this.', ephemeral: true });
@@ -543,6 +583,9 @@ class Arc {
     const m = await g.members.fetch(id);
     d.check();
     if (m.id === g.ownerId) throw new Error('That is the server\'s owner.');
+    if (m.id === this.client.user.id) throw new Error('Arc cannot moderate itself.');
+    if ((action === 'kick' && !m.kickable) || (action === 'ban' && !m.bannable)
+        || (['timeout', 'untimeout'].includes(action) && !m.moderatable)) throw new Error('Arc cannot moderate this member. Check permissions and role order.');
     const why = reason ? String(reason).slice(0, 400) : 'Arc panel';
     if (action === 'timeout') d.change(await m.timeout(Math.max(1, Math.min(40320, Number(minutes) || 10)) * 60000, why));
     else if (action === 'untimeout') d.change(await m.timeout(null, why));
@@ -587,12 +630,12 @@ module.exports = { Arc, channelName };
 const { tools } = require('./tools');
 const { automations } = require('./automations');
 const { consoleCommands } = require('./console');
-Object.assign(Arc.prototype, tools, automations, consoleCommands, { announce });
+Object.assign(Arc.prototype, tools, automations, earnedCalls, consoleCommands, { announce });
 
 /** Everything the Bot panel may ask Arc to do (desktop/main.js lets through only these). */
 const PANEL_CALLS = ['status', 'connect', 'disconnect', 'forget', 'select', 'structure', 'createChannel', 'editChannel', 'deleteChannel',
   'createRole', 'editRole', 'deleteRole', 'members', 'memberRoles', 'memberAction', 'nuke', 'setup', 'rebuild', 'announce', 'brand',
   ...Object.keys(tools).filter(k => k !== 'channelOf'),
-  ...['automations', 'setWelcome', 'testWelcome', 'setAutoroles', 'createRolePicker', 'deleteRolePicker', 'setCommands', 'scheduleMessage', 'cancelScheduled', 'setPresence'],
-  'runCommand'];
+  ...['automations', 'setWelcome', 'testWelcome', 'setAutoroles', 'createRolePicker', 'deleteRolePicker', 'setCommands', 'scheduleMessage', 'cancelScheduled', 'retryScheduled', 'setPresence'],
+  ...Object.keys(earnedCalls), 'runCommand'];
 module.exports.PANEL_CALLS = PANEL_CALLS;

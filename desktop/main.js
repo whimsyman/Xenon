@@ -147,6 +147,26 @@ function routeFromArgs(argv) {
   return /^\/[\w\-./:%]*$/.test(route) ? route : '';
 }
 
+async function saveWindow(win) {
+  if (win.isDestroyed()) return true;
+  let timer;
+  try {
+    const result = await Promise.race([
+      win.webContents.executeJavaScript(
+        'window.cairnDesktopFlush ? window.cairnDesktopFlush() : window.cairnFlush ? window.cairnFlush() : true', true),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), 8000); }),
+    ]);
+    return result !== false;
+  } catch { return win.isDestroyed(); }
+  finally { clearTimeout(timer); }
+}
+
+async function saveAllWindows() {
+  const open = [...windows.keys()];
+  const results = await Promise.all(open.map(saveWindow));
+  return results.every(Boolean) && [...windows.keys()].every(win => open.includes(win));
+}
+
 function createWindow({ route = '', url = '' } = {}) {
   const saved = readJson(boundsFile(), { width: 1440, height: 920 });
   const beside = current();
@@ -185,17 +205,24 @@ function createWindow({ route = '', url = '' } = {}) {
   // The site needs nothing from the computer except the clipboard (copy buttons, pasting into the editor).
   web.session.setPermissionRequestHandler((contents, permission, allow) => allow(['clipboard-read', 'clipboard-sanitized-write'].includes(permission)));
 
-  // Closing waits (briefly) for the page to send its last unsaved edits, so nothing typed is lost.
-  win.on('close', event => {
+  // Updates preflight every window before handing control to the installer.
+  win.on('close', async event => {
     saveBounds(win);
+    if (updater.current().phase === 'installing') return;
+    event.preventDefault();
     if (record.closing) return;
     record.closing = true;
-    event.preventDefault();
-    const finish = () => { if (!win.isDestroyed()) win.destroy(); };
-    Promise.race([
-      web.executeJavaScript('window.cairnFlush ? window.cairnFlush() : true', true),
-      new Promise(resolve => setTimeout(resolve, 1500)),
-    ]).then(finish, finish);
+    try {
+      if (!await saveWindow(win) && !win.isDestroyed()) {
+        const answer = await dialog.showMessageBox(win, {
+          type: 'warning', title: 'Unsaved changes', message: 'Xenon couldn’t confirm that your changes were saved.',
+          detail: 'Keep this window open to retry or copy your work. Closing now may discard edits.',
+          buttons: ['Keep working', 'Close anyway'], defaultId: 0, cancelId: 0,
+        });
+        if (answer.response !== 1) return;
+      }
+      if (!win.isDestroyed()) win.destroy();
+    } finally { record.closing = false; }
   });
   win.on('closed', () => {
     if (record.find && !record.find.webContents.isDestroyed()) record.find.webContents.close();
@@ -744,7 +771,7 @@ else {
     ready = true;
     setQuickKey(state.quickKey);
     // Looks for a newer app every time it opens (and every few hours), and tells every window.
-    updater.start(s => { for (const win of windows.keys()) tell(win, 'update', updateNotice(s)); });
+    updater.start(s => { for (const win of windows.keys()) tell(win, 'update', updateNotice(s)); }, saveAllWindows);
     if (process.platform === 'win32') {
       const task = (args, title, description) => ({ program: process.execPath, arguments: app.isPackaged ? args : `"${__dirname}" ${args}`, iconPath: ICON, iconIndex: 0, title, description });
       try {

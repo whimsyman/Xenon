@@ -1,0 +1,6 @@
+import{d as e}from"./people-Bx8bqKrX.js";var t=t=>e(t),n=e=>e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`);function r(e,r){let i=n(e);return`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${i} · Project portfolio</title><style>
+body{font:1rem/1.6 system-ui,sans-serif;color:#eff2fa;background:#0d1019;max-width:45rem;margin:auto;padding:8vh 6vw;overflow-wrap:anywhere}
+h1{font-size:clamp(2rem,6vw,4rem);line-height:1.06;letter-spacing:-.055em;margin:1rem 0 3rem}
+h2{margin:.35rem 0;letter-spacing:-.02em}small,a{color:#9ee9f4}small{font:1em monospace}p{color:#c5cadd}article{border-top:1px solid #3d4152;padding:1.5rem 0}
+</style><main><small>PROJECT PORTFOLIO</small><h1>${i}</h1>${t(r).map((e,t)=>`<article><small>0${t+1} / ${n(e.course)}</small><h2>${n(e.title)}</h2><p>${n(e.description)}</p>${e.repo?`<a rel="noreferrer" href="`+n(e.repo)+`">View on GitHub ↗</a>`:``}</article>`).join(``)}<footer>Made with <a href="https://xenon.justloofy.dev/">Xenon</a></footer></main></html>`}function i(e,t,n=`text/plain`){let r=document.createElement(`a`);r.href=URL.createObjectURL(new Blob([t],{type:n+`;charset=utf-8`})),r.download=e,r.click(),setTimeout(()=>URL.revokeObjectURL(r.href),2e4)}export{i as n,t as r,r as t};

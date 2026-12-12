@@ -466,13 +466,20 @@ const tools = {
 
   async automod() {
     const list = await this.guild().autoModerationRules.fetch();
-    return { rules: [...list.values()].map(r => ({ id: r.id, name: r.name, enabled: r.enabled, trigger: r.triggerType, words: r.triggerMetadata.keywordFilter || [], mentions: r.triggerMetadata.mentionTotalLimit || null })) };
+    return { rules: [...list.values()].map(r => ({ id: r.id, name: r.name, enabled: r.enabled, trigger: r.triggerType, words: r.triggerMetadata?.keywordFilter || [], mentions: r.triggerMetadata?.mentionTotalLimit || null,
+      alertChannelId: r.actions?.find(action => action.metadata?.channelId)?.metadata.channelId || null,
+      timeoutSeconds: r.actions?.find(action => action.metadata?.durationSeconds)?.metadata.durationSeconds || 0 })) };
   },
 
   /** Makes an automatic filter: { kind: 'words' | 'spam' | 'mentions' | 'presets', name, words, mentions, alertChannelId, timeoutMinutes }. */
   async createAutomod({ kind, name, words, mentions, alertChannelId, timeoutMinutes }) {
     const g = this.guild();
     const { AutoModerationRuleTriggerType: T, AutoModerationRuleEventType, AutoModerationActionType: A, AutoModerationRuleKeywordPresetType: Preset } = lib();
+    const terms = String(words || '').split(/[,\n]/).map(w => w.trim()).filter(Boolean);
+    if (kind === 'words' && (!terms.length || terms.length > 1000 || terms.some(t => t.length > 60))) throw new Error('Use 1–1,000 terms, each up to 60 characters.');
+    if (kind === 'mentions' && (!Number.isInteger(mentions) || mentions < 1 || mentions > 50)) throw new Error('Choose a whole mention limit between 1 and 50.');
+    if (alertChannelId && !g.channels.cache.get(alertChannelId)?.isTextBased?.()) throw new Error('Choose an available text channel for staff alerts.');
+    if (timeoutMinutes && ![5, 60, 1440].includes(timeoutMinutes)) throw new Error('Choose a supported timeout duration.');
     const actions = [{ type: A.BlockMessage, metadata: { customMessage: 'Arc stopped this message: it breaks the server rules.' } }];
     if (alertChannelId) actions.push({ type: A.SendAlertMessage, metadata: { channel: alertChannelId } });
     if (timeoutMinutes && kind !== 'spam' && kind !== 'presets') actions.push({ type: A.Timeout, metadata: { durationSeconds: Math.max(60, Math.min(2419200, Number(timeoutMinutes) * 60)) } });
@@ -480,7 +487,7 @@ const tools = {
       name: clip(name || { words: 'Blocked words', spam: 'Spam', mentions: 'Mass mentions', presets: 'Slurs and swearing' }[kind] || 'Arc rule', 100),
       eventType: AutoModerationRuleEventType.MessageSend, enabled: true, actions, reason: 'Arc panel',
     };
-    if (kind === 'words') { rule.triggerType = T.Keyword; rule.triggerMetadata = { keywordFilter: String(words || '').split(/[,\n]/).map(w => w.trim()).filter(Boolean).slice(0, 1000) }; }
+    if (kind === 'words') { rule.triggerType = T.Keyword; rule.triggerMetadata = { keywordFilter: [...new Set(terms)] }; }
     else if (kind === 'spam') rule.triggerType = T.Spam;
     else if (kind === 'mentions') { rule.triggerType = T.MentionSpam; rule.triggerMetadata = { mentionTotalLimit: Math.max(1, Math.min(50, Number(mentions) || 5)) }; }
     else if (kind === 'presets') { rule.triggerType = T.KeywordPreset; rule.triggerMetadata = { presets: [Preset.Profanity, Preset.SexualContent, Preset.Slurs] }; }

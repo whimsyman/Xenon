@@ -1,0 +1,29 @@
+name: Live site health
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13,43 * * * *'
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check the public pages, course data and offline build
+        shell: bash
+        run: |
+          set -euo pipefail
+          site=https://xenon.justloofy.dev
+          get() { curl --fail --silent --show-error --max-time 20 --retry 2 "$site/$1" -o "$2"; }
+          get version.json version
+          build=$(jq -er '.build | select(test("^[a-f0-9]{12}$"))' version)
+          for page in index.html login.html; do
+            get "$page?v=$build" page
+            grep -Fq "data-build=\"$build\"" page
+          done
+          get "offline.json?v=$build" offline
+          jq -e --arg rev "$build" '.build==$rev and (.files["data/seed-admin.json"]==null)' offline
+          get "data/bootstrap.json?v=$build" catalog
+          jq -e '(.catalog | length)>0 and (.adminImport != true)' catalog
+          test "$(sha256sum catalog | cut -c1-16)" = "$(jq -r '.files["data/bootstrap.json"]' offline)"

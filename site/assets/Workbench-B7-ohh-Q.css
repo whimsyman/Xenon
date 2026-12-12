@@ -1,0 +1,1 @@
+.test-feedback{background:color-mix(in srgb,var(--accent) 7%,transparent);border-radius:9px;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 10px;padding:10px 14px;font-size:13px;line-height:1.55;display:flex}.test-feedback>span{overflow-wrap:anywhere;flex:28ch}.test-feedback b{color:var(--accent)}

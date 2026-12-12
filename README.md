@@ -11,6 +11,11 @@ account carries them to every device.
 Xenon has 25 courses, 974 lessons and 2106 practice tasks and projects.
 Each course includes a portfolio challenge with examples you can use to check your work.
 
+Use **Learning path** for a short skills check and a suggested starting lesson.
+In **Studio**, try a daily exercise, join the weekly standings, set a study goal or step through a loop.
+You can publish selected projects to your learner profile or export them as a standalone web page.
+Pair coding uses a private invite and a shared text editor. Download a copy before leaving the session.
+
 | | |
 |---|---|
 | **Languages** | C++, C, C#, Java, Python, JavaScript and TypeScript, Rust, Lua, x86-64 assembly |
@@ -35,7 +40,7 @@ Found a bug, or want something added? Sign in and use **Send a suggestion** in y
 
 The desktop app is the same site in windows of its own: the same account and progress, more than one window,
 find on the page, saving a page as a PDF, and it opens with no connection because it keeps a copy of the site on
-your computer. It updates itself.
+your computer. Choose which courses to keep offline in Settings. [Desktop controls and updates](desktop/README.md)
 
 **[Download the latest version](https://github.com/whimsyman/Xenon/releases/latest)** and pick the file for your
 computer:

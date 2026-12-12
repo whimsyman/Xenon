@@ -9,6 +9,8 @@
     - Arc's status line ("Watching Xenon lessons").
   Their settings are kept per server in arc.json, beside the token.
 */
+const { consent, withdraw, safeRole, earnedView } = require('./earned');
+const { schedule } = require('./schedule');
 let D = null;
 const lib = () => (D ||= require('discord.js'));
 const clip = (value, max) => String(value === undefined || value === null ? '' : value).slice(0, max);
@@ -32,7 +34,10 @@ const automations = {
 
   automations() {
     const a = this.auto();
-    return { ...a, presence: this.config.presence || { status: 'online', type: 'Watching', text: 'Xenon lessons' } };
+    const g = this.guild();
+    const earned = earnedView(this, g);
+    const assignable = [...g.roles.cache.values()].filter(r => safeRole(g, r) && !earned.rules.some(rule => rule.roleId === r.id)).map(r => r.id);
+    return { ...a, earned, assignable, retrySupported: true, presence: this.config.presence || { status: 'online', type: 'Watching', text: 'Xenon lessons' } };
   },
 
   fill(text, member) {
@@ -62,7 +67,9 @@ const automations = {
 
   async setAutoroles({ roles }) {
     const a = this.auto();
-    a.autoroles = (roles || []).filter(id => this.guild().roles.cache.has(id)).slice(0, 10);
+    const { assignable } = this.automations();
+    if (!Array.isArray(roles) || roles.some(id => !assignable.includes(id))) throw new Error('Select only roles suitable for new members.');
+    a.autoroles = [...new Set(roles)].slice(0, 10);
     this.save();
     this.log(`🎟️ New members get ${a.autoroles.length ? a.autoroles.length + ' role(s)' : 'no roles'} when they join.`);
     return this.automations();
@@ -74,7 +81,9 @@ const automations = {
     const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = lib();
     const ch = g.channels.cache.get(channelId);
     if (!ch || typeof ch.send !== 'function') throw new Error('Pick a text channel.');
-    const list = (roles || []).filter(r => g.roles.cache.has(r.id)).slice(0, 25);
+    const { assignable } = this.automations();
+    if (!Array.isArray(roles) || roles.some(r => !assignable.includes(r.id))) throw new Error('Choose non-privileged roles for public buttons.');
+    const list = roles.slice(0, 25);
     if (!list.length) throw new Error('Pick at least one role.');
     const rows = [];
     for (let i = 0; i < list.length; i += 5) {
@@ -128,46 +137,7 @@ const automations = {
     await g.commands.set(a.commands.map(c => new SlashCommandBuilder().setName(c.name).setDescription(c.description).toJSON()));
   },
 
-  /** A message for later: { channelId, content, at (ISO), repeat: 'once' | 'daily' | 'weekly' }. */
-  async scheduleMessage({ channelId, content, at, repeat }) {
-    const a = this.auto();
-    const when = new Date(at);
-    if (!(when > new Date())) throw new Error('Pick a time in the future.');
-    if (!this.guild().channels.cache.get(channelId)) throw new Error('Pick a channel.');
-    if (!clip(content, 2000).trim()) throw new Error('Write the message.');
-    a.schedule.push({ id: Math.random().toString(36).slice(2, 10), channelId, content: clip(content, 2000), at: when.toISOString(), repeat: ['daily', 'weekly'].includes(repeat) ? repeat : 'once' });
-    this.save();
-    this.log(`⏰ Scheduled a message for ${when.toLocaleString()}.`);
-    return this.automations();
-  },
-
-  async cancelScheduled({ id }) {
-    const a = this.auto();
-    a.schedule = a.schedule.filter(s => s.id !== id);
-    this.save();
-    return this.automations();
-  },
-
-  /** Sends what is due. Runs every 30 seconds while Arc is connected. */
-  async tick() {
-    if (!this.client || !this.ready) return;
-    const now = Date.now();
-    for (const [guildId, a] of Object.entries(this.config.auto || {})) {
-      const g = this.client.guilds.cache.get(guildId);
-      if (!g || !a.schedule || !a.schedule.length) continue;
-      let changed = false;
-      for (const s of [...a.schedule]) {
-        if (new Date(s.at).getTime() > now) continue;
-        const ch = g.channels.cache.get(s.channelId);
-        if (ch) await ch.send({ content: s.content, allowedMentions: { parse: ['users', 'roles'] } }).catch(err => this.log(`A scheduled message could not be sent: ${err.message}`, 'error'));
-        if (s.repeat === 'once') a.schedule = a.schedule.filter(x => x.id !== s.id);
-        else { const step = s.repeat === 'daily' ? 86400000 : 604800000; let t = new Date(s.at).getTime(); while (t <= now) t += step; s.at = new Date(t).toISOString(); }
-        changed = true;
-        this.log(`⏰ Sent a scheduled message${ch ? ` in ${ch.name}` : ''}.`);
-      }
-      if (changed) { this.save(); this.emit({ type: 'automations' }); }
-    }
-  },
+  ...schedule,
 
   /** Arc's status: { status: 'online'|'idle'|'dnd'|'invisible', type: 'Playing'|'Watching'|'Listening'|'Competing'|'Custom', text }. */
   async setPresence({ status, type, text }) {
@@ -190,7 +160,10 @@ const automations = {
   async onJoin(member) {
     const a = (this.config.auto || {})[member.guild.id];
     if (!a) return;
-    if (a.autoroles && a.autoroles.length && !member.user.bot) await member.roles.add(a.autoroles, 'Arc: role on joining').catch(err => this.log(`Could not give the joining roles: ${err.message}`, 'error'));
+    for (const roleId of a.autoroles || []) {
+      if (member.user.bot || !safeRole(member.guild, member.guild.roles.cache.get(roleId))) continue;
+      await member.roles.add(roleId, 'Arc: role on joining').catch(() => this.log('Could not give a joining role.', 'error'));
+    }
     if (a.welcome && a.welcome.on) {
       const ch = member.guild.channels.cache.get(a.welcome.channelId);
       if (ch) await ch.send({ content: this.fill(a.welcome.text, member), allowedMentions: { users: [member.id] } }).catch(() => {});
@@ -198,6 +171,7 @@ const automations = {
   },
 
   async onLeave(member) {
+    withdraw(this, member.guild.id, member.id);
     const a = (this.config.auto || {})[member.guild.id];
     if (!a || !a.goodbye || !a.goodbye.on) return;
     const ch = member.guild.channels.cache.get(a.goodbye.channelId);
@@ -206,11 +180,15 @@ const automations = {
 
   /** Role-picker buttons and custom commands. Returns true when it handled the interaction. */
   async onAutomation(i) {
-    if (i.isButton() && i.customId.startsWith('arc-role:')) {
+    if (i.isButton() && ['arc-earn-in', 'arc-earn-out'].includes(i.customId)) { await consent(this, i); return true; }
+    if (i.isButton() && i.customId.startsWith('arc-role:') && i.guild) {
       const roleId = i.customId.slice(9);
       const member = await i.guild.members.fetch(i.user.id);
       const role = i.guild.roles.cache.get(roleId);
-      if (!role) { await i.reply({ content: 'That role is gone.', ephemeral: true }); return true; }
+      const picker = this.config.auto?.[i.guild.id]?.pickers?.find(p => p.messageId === i.message?.id && p.channelId === i.channelId);
+      if (!picker?.roles.includes(roleId) || !safeRole(i.guild, role)) {
+        await i.reply({ content: 'That role is no longer available for self-assignment.', ephemeral: true }); return true;
+      }
       const has = member.roles.cache.has(roleId);
       await (has ? member.roles.remove(roleId, 'Arc: role picker') : member.roles.add(roleId, 'Arc: role picker'));
       await i.reply({ content: has ? `Took back **${role.name}**.` : `You have **${role.name}** now.`, ephemeral: true });

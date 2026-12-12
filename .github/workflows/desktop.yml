@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-fund --no-audit
+      - run: npm ci --no-fund --no-audit
       - run: npm run ${{ matrix.script }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -47,6 +47,7 @@ jobs:
           name: xenon-${{ matrix.os }}
           path: |
             desktop/dist/*.exe
+            desktop/dist/*.exe.sha512
             desktop/dist/*.dmg
             desktop/dist/*.zip
             desktop/dist/*.AppImage
@@ -79,5 +80,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber
           else
-            gh release create "$TAG" out/* --title "Xenon desktop ${TAG#desktop-v}" --notes "$notes"
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Xenon desktop ${TAG#desktop-v}" --notes "$notes"
           fi
