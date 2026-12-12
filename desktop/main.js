@@ -661,6 +661,7 @@ ipcMain.handle('xenon:arc', async (event, name, args) => {
     ARC_CALLS ||= require('./bot/arc').PANEL_CALLS;
     if (!ARC_CALLS.includes(name)) return { error: 'Unknown request.' };
     const a = args && typeof args === 'object' ? args : {};
+    if (a.expectedGuildId && bot.config.guildId !== a.expectedGuildId) return { error: 'The server changed. Review the selected server and try again.' };
     const result = name === 'connect' ? await bot.connect(typeof a.token === 'string' ? a.token : '')
       : name === 'select' ? bot.select(String(a.guildId || ''))
       : name === 'nuke' || name === 'rebuild' ? await bot[name](String(a.guildId || ''), String(a.confirm || ''))

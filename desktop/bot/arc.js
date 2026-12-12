@@ -17,6 +17,8 @@
 const fs = require('fs');
 const path = require('path');
 const L = require('./layout');
+const { announcementTarget, announce } = require('./announcements');
+const { directory, selectedGuild, editable } = require('./directory');
 
 let D = null;                                  // discord.js, loaded on first use (the app starts faster without it)
 const lib = () => (D ||= require('discord.js'));
@@ -165,10 +167,28 @@ class Arc {
     const c = this.client;
     c.on('guildCreate', () => this.emit({ type: 'status' }));
     c.on('guildDelete', () => this.emit({ type: 'status' }));
-    c.on('guildMemberAdd', m => { this.modlog(m.guild, `📥 ${m.user.tag} joined (${m.guild.memberCount} members).`); this.onJoin(m).catch(() => {}); this.emit({ type: 'members' }); });
-    c.on('guildMemberRemove', m => { this.modlog(m.guild, `📤 ${m.user ? m.user.tag : 'Someone'} left.`); this.onLeave(m).catch(() => {}); this.emit({ type: 'members' }); });
-    for (const e of ['channelCreate', 'channelDelete', 'channelUpdate', 'roleCreate', 'roleDelete', 'roleUpdate']) c.on(e, () => this.emit({ type: 'structure' }));
-    c.on('messageCreate', m => { if (m.guild && m.guild.id === this.config.guildId) this.emit({ type: 'message', channelId: m.channelId }); });
+    c.on('guildMemberAdd', m => { this.modlog(m.guild, `📥 ${m.user.tag} joined (${m.guild.memberCount} members).`); this.onJoin(m).catch(() => {}); directory(this, m.guild).change(m); });
+    c.on('guildMemberRemove', m => { this.modlog(m.guild, `📤 ${m.user ? m.user.tag : 'Someone'} left.`); this.onLeave(m).catch(() => {}); directory(this, m.guild).change(m, true); });
+    c.on('guildMemberUpdate', (_, member) => directory(this, member.guild).change(member));
+    c.on('guildMemberAvailable', m => directory(this, m.guild).change(m));
+    c.on('userUpdate', (_, user) => {
+      const g = c.guilds.cache.get(this.config.guildId);
+      const member = g?.members.cache.get(user.id);
+      if (member) directory(this, g).change(member);
+    });
+    for (const e of ['roleCreate', 'roleDelete', 'roleUpdate']) c.on(e, role => directory(this, role.guild).rolesChanged());
+    c.on('guildUpdate', (_, g) => {
+      if (g.id === this.config.guildId) this.emit({ type: 'structure', guildId: g.id });
+    });
+    for (const e of ['channelCreate', 'channelDelete', 'channelUpdate']) c.on(e, channel => {
+      if (channel.guildId === this.config.guildId) this.emit({ type: 'structure', guildId: channel.guildId });
+    });
+    const activity = (guildId, channelId) => {
+      if (channelId && guildId === this.config.guildId) this.emit({ type: 'message', guildId, channelId });
+    };
+    for (const e of ['messageCreate', 'messageDelete', 'messageUpdate']) c.on(e, m => activity(m.guildId, m.channelId));
+    c.on('messageDeleteBulk', (_, ch) => activity(ch.guildId, ch.id));
+    for (const e of ['threadCreate', 'threadDelete', 'threadUpdate']) c.on(e, t => activity(t.guildId, t.parentId));
     c.on('interactionCreate', i => this.onAutomation(i).then(done => (done ? null : this.interaction(i))).catch(err => {
       const reply = { content: `Something went wrong: ${err.message}`, ephemeral: true };
       (i.replied || i.deferred ? i.followUp(reply) : i.reply(reply)).catch(() => {});
@@ -400,15 +420,27 @@ class Arc {
     const g = this.guild(guildId);
     const { ChannelType } = lib();
     const kind = t => ({ [ChannelType.GuildText]: 'text', [ChannelType.GuildVoice]: 'voice', [ChannelType.GuildForum]: 'forum', [ChannelType.GuildAnnouncement]: 'announcement', [ChannelType.GuildStageVoice]: 'stage', [ChannelType.GuildCategory]: 'category', [ChannelType.GuildMedia]: 'media' }[t] || 'other');
-    const all = [...g.channels.cache.values()].filter(c => !c.isThread()).sort((a, b) => a.rawPosition - b.rawPosition);
-    const view = c => ({ id: c.id, name: c.name, type: kind(c.type), topic: c.topic || '', parentId: c.parentId || null });
+    // Discord counts voice/stage positions separately from text, news, forum and media.
+    // A matching position is resolved by snowflake order, even beyond Number precision.
+    const voice = c => c.type === ChannelType.GuildVoice || c.type === ChannelType.GuildStageVoice;
+    const all = [...g.channels.cache.values()].filter(c => !c.isThread()).sort((a, b) =>
+      Number(voice(a)) - Number(voice(b)) || a.rawPosition - b.rawPosition || Number(BigInt(a.id) - BigInt(b.id)));
+    const view = c => ({
+      id: c.id, name: c.name, type: kind(c.type), topic: c.topic || '', parentId: c.parentId || null,
+      position: c.rawPosition, rules: g.rulesChannelId === c.id,
+      hidden: !!c.permissionOverwrites?.cache.get(g.id)?.deny.has('ViewChannel'),
+    });
+    const categories = new Map(all.filter(c => c.type === ChannelType.GuildCategory).map(c => [c.id, { ...view(c), channels: [] }]));
+    const loose = [];
+    for (const c of all) {
+      if (!categories.has(c.id)) (categories.get(c.parentId)?.channels || loose).push(view(c));
+    }
     const me = g.members.me;
     return {
       server: { id: g.id, name: g.name, icon: g.iconURL({ size: 64 }), members: g.memberCount },
-      categories: all.filter(c => c.type === ChannelType.GuildCategory).map(c => ({ ...view(c), channels: all.filter(x => x.parentId === c.id).map(view) })),
-      loose: all.filter(c => c.type !== ChannelType.GuildCategory && !c.parentId).map(view),
-      roles: [...g.roles.cache.values()].filter(r => r.id !== g.id).sort((a, b) => b.position - a.position)
-        .map(r => ({ id: r.id, name: r.name, color: r.hexColor, hoist: r.hoist, mentionable: r.mentionable, managed: r.managed, members: r.members.size, admin: r.permissions.has('Administrator'), editable: !r.managed && r.editable && (!me || r.position < me.roles.highest.position) })),
+      categories: [...categories.values()], loose,
+      announcement: announcementTarget(g, this.config, ChannelType),
+      roles: directory(this, g).roleList(),
       // Where Arc's own (highest) role sits: Discord lets a bot give, change or delete only the roles below it, and a
       // bot cannot move itself up. `above` counts the server's own roles (not apps') that are above or level with it.
       arc: me ? (() => {
@@ -436,7 +468,7 @@ class Arc {
     if (!ch) throw new Error('That channel is gone.');
     const { ChannelType } = lib();
     const patch = { reason: 'Arc panel' };
-    if (typeof name === 'string' && name.trim()) patch.name = channelName(name, emoji, ch.type !== ChannelType.GuildVoice && ch.type !== ChannelType.GuildCategory, ch.type === ChannelType.GuildCategory);
+    if (typeof name === 'string' && name.trim()) patch.name = channelName(name, emoji, ch.type !== ChannelType.GuildVoice && ch.type !== ChannelType.GuildStageVoice && ch.type !== ChannelType.GuildCategory, ch.type === ChannelType.GuildCategory);
     if (typeof topic === 'string' && 'topic' in ch) patch.topic = topic.slice(0, 1024);
     if (parentId !== undefined && ch.type !== ChannelType.GuildCategory) patch.parent = parentId || null;
     await ch.edit(patch);
@@ -454,8 +486,8 @@ class Arc {
     return { ok: true };
   }
 
-  async createRole({ name, color, hoist, mentionable, preset }) {
-    const g = this.guild();
+  async createRole({ guildId, name, color, hoist, mentionable, preset }) {
+    const g = selectedGuild(this, guildId);
     const { PermissionFlagsBits: P } = lib();
     const presets = { member: [], helper: ['ManageThreads'], moderator: L.ROLES.find(r => r.id === 'Moderator').permissions, admin: ['Administrator'] };
     const perms = (presets[preset] || []).reduce((n, p) => n | P[p], 0n);
@@ -464,60 +496,58 @@ class Arc {
     return { id: r.id };
   }
 
-  async editRole({ id, name, color, hoist, mentionable }) {
-    const g = this.guild();
+  async editRole({ guildId, id, name, color, hoist, mentionable }) {
+    const g = selectedGuild(this, guildId);
     const r = g.roles.cache.get(id);
-    if (!r || !r.editable || r.managed) throw new Error('Arc cannot change that role (it is above Arc\'s own role, or belongs to an app).');
+    if (!editable(g, r)) throw new Error('Arc cannot change that role (it is above Arc\'s own role, or belongs to an app).');
     await r.edit({ name: name ? String(name).slice(0, 100) : undefined, colors: color ? { primaryColor: color } : undefined, hoist: typeof hoist === 'boolean' ? hoist : undefined, mentionable: typeof mentionable === 'boolean' ? mentionable : undefined, reason: 'Arc panel' });
     this.log(`✏️ Changed the role ${r.name}.`);
     return { id };
   }
 
-  async deleteRole({ id }) {
-    const g = this.guild();
+  async deleteRole({ guildId, id }) {
+    const g = selectedGuild(this, guildId);
     const r = g.roles.cache.get(id);
     if (!r) return { ok: true };
-    if (!r.editable || r.managed) throw new Error('Arc cannot delete that role.');
+    if (!editable(g, r)) throw new Error('Arc cannot delete that role.');
     const name = r.name;
     await r.delete('Arc panel');
     this.log(`🗑️ Deleted the role ${name}.`);
     return { ok: true };
   }
 
-  async members({ query }) {
-    const g = this.guild();
-    let list;
-    if (query) list = await g.members.search({ query: String(query).slice(0, 100), limit: 50 });
-    else if (this.membersIntent) list = await g.members.fetch({ limit: 200 }).catch(() => g.members.cache);
-    else list = g.members.cache;
-    return {
-      membersIntent: this.membersIntent,
-      members: [...list.values()].slice(0, 200).map(m => ({
-        id: m.id, name: m.displayName, tag: m.user.tag, avatar: m.displayAvatarURL({ size: 64 }), bot: m.user.bot, owner: m.id === g.ownerId,
-        joined: m.joinedAt ? m.joinedAt.toISOString() : null, timedOut: !!(m.communicationDisabledUntil && m.communicationDisabledUntil > new Date()),
-        roles: m.roles.cache.filter(r => r.id !== g.id).map(r => r.id),
-      })),
-    };
+  async members(args = {}) {
+    return directory(this, selectedGuild(this, args.guildId)).page(args);
   }
 
-  async memberRoles({ id, add = [], remove = [] }) {
-    const g = this.guild();
-    const m = await g.members.fetch(id);
-    if (add.length) await m.roles.add(add, 'Arc panel');
-    if (remove.length) await m.roles.remove(remove, 'Arc panel');
+  async memberRoles({ guildId, id, add = [], remove = [] }) {
+    const g = selectedGuild(this, guildId), d = directory(this, g);
+    if (!Array.isArray(add) || !Array.isArray(remove) || [...add, ...remove].some(key => !editable(g, g.roles.cache.get(key)))) {
+      throw new Error('Arc cannot assign that role. Check the role order and permissions.');
+    }
+    let m = await g.members.fetch(id);
+    // Singular operations never replace unrelated roles from a stale snapshot.
+    for (const [method, roles] of [['add', add], ['remove', remove]]) {
+      for (const role of new Set(roles)) {
+        d.check();
+        m = await m.roles[method](role, 'Arc panel');
+        d.change(m);
+      }
+    }
     this.log(`👤 Changed ${m.displayName}'s roles.`);
     return { ok: true };
   }
 
-  async memberAction({ id, action, minutes, reason }) {
-    const g = this.guild();
+  async memberAction({ guildId, id, action, minutes, reason }) {
+    const g = selectedGuild(this, guildId), d = directory(this, g);
     const m = await g.members.fetch(id);
+    d.check();
     if (m.id === g.ownerId) throw new Error('That is the server\'s owner.');
     const why = reason ? String(reason).slice(0, 400) : 'Arc panel';
-    if (action === 'timeout') await m.timeout(Math.max(1, Math.min(40320, Number(minutes) || 10)) * 60000, why);
-    else if (action === 'untimeout') await m.timeout(null, why);
-    else if (action === 'kick') await m.kick(why);
-    else if (action === 'ban') await m.ban({ reason: why, deleteMessageSeconds: 0 });
+    if (action === 'timeout') d.change(await m.timeout(Math.max(1, Math.min(40320, Number(minutes) || 10)) * 60000, why));
+    else if (action === 'untimeout') d.change(await m.timeout(null, why));
+    else if (action === 'kick') { await m.kick(why); d.change(m, true); }
+    else if (action === 'ban') { await m.ban({ reason: why, deleteMessageSeconds: 0 }); d.change(m, true); }
     else throw new Error('Unknown action');
     this.log(`🔨 ${action} ${m.user.tag}${reason ? `: ${reason}` : ''}.`);
     this.modlog(g, `🔨 ${m.user.tag}: ${action}${reason ? ` (${reason})` : ''}`);
@@ -539,24 +569,6 @@ class Arc {
     return this.status();
   }
 
-  /* ---------- announcements ---------- */
-
-  /** Posts one of the site's announcements in the server's announcements channel; returns the message's id. */
-  async announce({ title, body, url, ping }) {
-    const g = this.guild();
-    const { EmbedBuilder, ChannelType } = lib();
-    const known = (this.config.channels || {})[g.id] || {};
-    const ch = g.channels.cache.get(known.announcements) || g.channels.cache.find(c => /announcements/.test(c.name) && (c.type === ChannelType.GuildAnnouncement || c.type === ChannelType.GuildText));
-    if (!ch) throw new Error('There is no announcements channel. Run setup, or make a channel with "announcements" in its name.');
-    const embed = new EmbedBuilder().setTitle(String(title).slice(0, 256)).setDescription(String(body || '').slice(0, 4000)).setColor(0x6b9ef7)
-      .setFooter({ text: 'Xenon announcements' }).setTimestamp(new Date());
-    if (url) embed.setURL(url);
-    const roleId = ((this.config.roles || {})[g.id] || {}).Announcements;
-    const msg = await ch.send({ content: ping && roleId ? `<@&${roleId}>` : undefined, embeds: [embed], allowedMentions: { roles: ping && roleId ? [roleId] : [] } });
-    if (ch.type === ChannelType.GuildAnnouncement) await msg.crosspost().catch(() => {});
-    this.log(`📣 Posted "${title}" in ${ch.name}.`);
-    return { messageId: msg.id, channelId: ch.id };
-  }
 }
 
 /** A channel's name with its emoji in front, the way the rest of the server is named ("💬┃general"). */
@@ -575,7 +587,7 @@ module.exports = { Arc, channelName };
 const { tools } = require('./tools');
 const { automations } = require('./automations');
 const { consoleCommands } = require('./console');
-Object.assign(Arc.prototype, tools, automations, consoleCommands);
+Object.assign(Arc.prototype, tools, automations, consoleCommands, { announce });
 
 /** Everything the Bot panel may ask Arc to do (desktop/main.js lets through only these). */
 const PANEL_CALLS = ['status', 'connect', 'disconnect', 'forget', 'select', 'structure', 'createChannel', 'editChannel', 'deleteChannel',

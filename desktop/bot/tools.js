@@ -6,6 +6,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const { directory, selectedGuild, editable, rolesOf } = require('./directory');
 
 let D = null;
 const lib = () => (D ||= require('discord.js'));
@@ -40,11 +41,16 @@ const tools = {
     const channels = [...g.channels.cache.values()];
     const count = t => channels.filter(c => c.type === t).length;
     let bots = null;
-    if (this.membersIntent) { const all = await g.members.fetch().catch(() => g.members.cache); bots = all.filter(m => m.user.bot).size; }
+    if (this.membersIntent) {
+      const d = directory(this, g);
+      await d.load();
+      d.check();
+      if (d.complete) bots = d.list().filter(m => m.user.bot).length;
+    }
     return {
       id: g.id, name: g.name, description: g.description || '', icon: g.iconURL({ size: 256 }), banner: g.bannerURL({ size: 512 }),
       created: isoOr(g.createdAt), owner: g.ownerId, members: g.memberCount, bots, boosts: g.premiumSubscriptionCount || 0, tier: g.premiumTier,
-      channels: { text: count(ChannelType.GuildText), voice: count(ChannelType.GuildVoice), forum: count(ChannelType.GuildForum), announcement: count(ChannelType.GuildAnnouncement), categories: count(ChannelType.GuildCategory) },
+      channels: { text: count(ChannelType.GuildText), voice: count(ChannelType.GuildVoice) + count(ChannelType.GuildStageVoice), forum: count(ChannelType.GuildForum) + count(ChannelType.GuildMedia), announcement: count(ChannelType.GuildAnnouncement), categories: count(ChannelType.GuildCategory) },
       roles: g.roles.cache.size - 1, emojis: g.emojis.cache.size, features: g.features,
       verificationLevel: g.verificationLevel, explicitContentFilter: g.explicitContentFilter, defaultMessageNotifications: g.defaultMessageNotifications,
       afkChannelId: g.afkChannelId, afkTimeout: g.afkTimeout, systemChannelId: g.systemChannelId, rulesChannelId: g.rulesChannelId,
@@ -116,7 +122,10 @@ const tools = {
       id: ch.id, name: ch.name, type: ch.type, topic: ch.topic || '', nsfw: !!ch.nsfw, slowmode: ch.rateLimitPerUser || 0, parentId: ch.parentId,
       position: ch.position, created: isoOr(ch.createdAt), bitrate: ch.bitrate || null, userLimit: ch.userLimit ?? null,
       locked: !!(everyone && everyone.deny.has('SendMessages')), hidden: !!(everyone && everyone.deny.has('ViewChannel')),
-      synced: ch.permissionsLocked ?? null, canSend: typeof ch.send === 'function', forum: ch.type === lib().ChannelType.GuildForum, voice: ch.type === lib().ChannelType.GuildVoice,
+      synced: ch.permissionsLocked ?? null,
+      canSend: typeof ch.send === 'function' && !!ch.permissionsFor(g.members.me)?.has(['ViewChannel', ch.isThread() ? 'SendMessagesInThreads' : 'SendMessages']),
+      forum: [lib().ChannelType.GuildForum, lib().ChannelType.GuildMedia].includes(ch.type),
+      voice: [lib().ChannelType.GuildVoice, lib().ChannelType.GuildStageVoice].includes(ch.type),
       overwrites: ch.permissionOverwrites ? [...ch.permissionOverwrites.cache.values()].map(o => ({
         id: o.id, kind: o.type === 0 ? 'role' : 'member', name: o.type === 0 ? (g.roles.cache.get(o.id)?.name || 'role') : (g.members.cache.get(o.id)?.displayName || 'member'),
         allow: o.allow.toArray(), deny: o.deny.toArray(),
@@ -192,18 +201,21 @@ const tools = {
 
   /* ---------- messages ---------- */
 
-  async messages({ id, limit = 40 }) {
+  async messages({ id, limit = 40, pins = false }) {
     const ch = this.channelOf(id);
     if (!ch.messages) return { messages: [], content: this.contentIntent };
-    const list = await ch.messages.fetch({ limit: Math.max(1, Math.min(100, limit)) });
+    const count = Math.max(1, Math.min(100, limit));
+    const page = pins ? await ch.messages.fetchPins({ limit: Math.min(50, count), cache: false }) : null;
+    const list = page ? page.items.map(i => i.message) : [...(await ch.messages.fetch({ limit: count })).values()].reverse();
     return {
-      content: this.contentIntent,
-      messages: [...list.values()].reverse().map(m => ({
-        id: m.id, author: m.member ? m.member.displayName : m.author.username, avatar: m.author.displayAvatarURL({ size: 64 }), bot: m.author.bot, mine: m.author.id === this.client.user.id,
+      content: this.contentIntent, pins: !!page, hasMore: !!page?.hasMore,
+      messages: list.map(m => ({
+        id: m.id, authorId: m.author.id, author: m.member ? m.member.displayName : m.author.username, avatar: m.author.displayAvatarURL({ size: 64 }), bot: m.author.bot, mine: m.author.id === this.client.user.id,
         // Names for the <@id> people a message mentions (channels and roles the panel already knows).
         people: m.mentions && m.mentions.users ? Object.fromEntries([...m.mentions.users.values()].map(u => [u.id, (m.mentions.members && m.mentions.members.get(u.id)?.displayName) || u.globalName || u.username])) : {},
         at: isoOr(m.createdAt), edited: !!m.editedAt, pinned: m.pinned, content: m.content,
-        embeds: m.embeds.map(e => ({ title: e.title, description: e.description, color: e.hexColor, url: e.url })),
+        embeds: m.embeds.map(e => ({ title: e.title, description: e.description, color: e.hexColor, url: e.url,
+          fields: e.fields.map(f => ({ name: f.name, value: f.value })), footer: e.footer?.text || '' })),
         files: [...m.attachments.values()].map(a => ({ name: a.name, url: a.url, size: a.size, image: /^image\//.test(a.contentType || ''), description: a.description || '' })),
         poll: m.poll ? { question: m.poll.question.text, answers: [...m.poll.answers.values()].map(a => ({ text: a.text, votes: a.voteCount })) } : null,
       })),
@@ -287,12 +299,14 @@ const tools = {
   async threads({ id }) {
     const ch = this.channelOf(id);
     if (!ch.threads) return { threads: [] };
-    const active = await ch.threads.fetchActive().catch(() => ({ threads: new Map() }));
-    return { threads: [...active.threads.values()].map(t => ({ id: t.id, name: t.name, messages: t.messageCount, archived: t.archived, locked: t.locked })) };
+    const active = await ch.threads.fetchActive();
+    return { threads: [...active.threads.values()].map(t => ({ id: t.id, name: t.name, messages: t.messageCount, archived: t.archived, locked: t.locked,
+      canSend: !t.locked && !t.archived && !!t.permissionsFor(ch.guild.members.me)?.has(['ViewChannel', 'SendMessagesInThreads']) })) };
   },
 
   async threadAction({ threadId, action }) {
-    const t = this.guild().channels.cache.get(threadId) || await this.client.channels.fetch(threadId);
+    const t = await this.guild().channels.fetch(threadId);
+    if (!t?.isThread() || t.guildId !== this.config.guildId) throw new Error('Choose a thread on the selected server.');
     if (action === 'archive') await t.setArchived(true); else if (action === 'lock') await t.setLocked(true); else if (action === 'delete') await t.delete(); else if (action === 'open') { await t.setArchived(false); await t.setLocked(false); }
     return { ok: true };
   },
@@ -319,78 +333,110 @@ const tools = {
 
   /* ---------- roles ---------- */
 
-  async roleInfo({ id }) {
-    const r = this.guild().roles.cache.get(id);
+  async roleInfo({ guildId, id, refresh }) {
+    const g = selectedGuild(this, guildId), d = directory(this, g);
+    if (!g.roles.cache.has(id)) throw new Error('That role is gone.');
+    await d.load(refresh === true);
+    d.check();
+    if (!d.complete) await d.fetchCounts();
+    d.check();
+    const r = g.roles.cache.get(id);
     if (!r) throw new Error('That role is gone.');
-    return { id: r.id, name: r.name, color: r.hexColor, hoist: r.hoist, mentionable: r.mentionable, managed: r.managed, editable: r.editable && !r.managed,
-      members: r.members.map(m => ({ id: m.id, name: m.displayName })), permissions: r.permissions.toArray(), all: ROLE_PERMS };
+    const count = d.count(id);
+    return { guildId: g.id, id: r.id, name: r.name, color: r.hexColor, hoist: r.hoist, mentionable: r.mentionable, managed: r.managed, editable: editable(g, r),
+      memberCount: count.members, countsComplete: count.countsComplete, complete: d.complete, issue: d.issue,
+      members: d.list().filter(m => m.roles.cache.has(id)).map(m => ({ id: m.id, name: m.displayName })),
+      permissions: r.permissions.toArray(), all: ROLE_PERMS };
   },
 
-  async rolePermissions({ id, permissions }) {
-    const r = this.guild().roles.cache.get(id);
-    if (!r || !r.editable || r.managed) throw new Error('Arc cannot change that role.');
-    await r.setPermissions((permissions || []).filter(p => ROLE_PERMS.includes(p)), 'Arc panel');
+  async rolePermissions({ guildId, id, permissions }) {
+    const g = selectedGuild(this, guildId), r = g.roles.cache.get(id);
+    if (!editable(g, r)) throw new Error('Arc cannot change that role.');
+    if (!Array.isArray(permissions)) throw new Error('Choose which permissions this role should have.');
+    // Preserve permissions the panel doesn't expose, including newer flags.
+    const flags = lib().PermissionFlagsBits;
+    let bits = r.permissions.bitfield;
+    for (const name of ROLE_PERMS) {
+      const bit = flags[name];
+      if (bit) bits = permissions.includes(name) ? bits | bit : bits & ~bit;
+    }
+    const saved = await r.setPermissions(bits, 'Arc panel');
     this.log(`🔑 Changed what ${r.name} may do.`);
-    return this.roleInfo({ id });
+    const info = await this.roleInfo({ guildId: g.id, id });
+    return { ...info, permissions: saved.permissions.toArray() };
   },
 
-  async moveRole({ id, by }) {
-    const r = this.guild().roles.cache.get(id);
-    if (!r || !r.editable) throw new Error('Arc cannot move that role.');
-    await r.setPosition(Math.max(1, r.position + (by < 0 ? 1 : -1)), { reason: 'Arc panel' });
+  async moveRole({ guildId, id, by }) {
+    const g = selectedGuild(this, guildId), r = g.roles.cache.get(id);
+    if (!editable(g, r)) throw new Error('Arc cannot move that role.');
+    const position = r.position + (by < 0 ? 1 : -1);
+    if (position < 1 || position >= g.members.me.roles.highest.position) throw new Error('That role cannot move any further.');
+    await r.setPosition(position, { reason: 'Arc panel' });
     return { ok: true };
   },
 
   /** Gives a role to everyone (who does not have it yet), or takes it from everyone. Needs the member list. */
-  async roleToAll({ id, give }) {
-    const g = this.guild();
+  async roleToAll({ guildId, id, give }) {
+    const g = selectedGuild(this, guildId), d = directory(this, g);
+    if (!editable(g, g.roles.cache.get(id)) || typeof give !== 'boolean') throw new Error('Arc cannot assign that role.');
     if (!this.membersIntent) throw new Error('This needs the Server Members Intent (see the Connection card).');
-    const all = await g.members.fetch();
-    let n = 0;
-    for (const m of all.values()) {
-      if (m.user.bot) continue;
-      if (give && !m.roles.cache.has(id)) { await m.roles.add(id, 'Arc panel').catch(() => {}); n++; }
-      if (!give && m.roles.cache.has(id)) { await m.roles.remove(id, 'Arc panel').catch(() => {}); n++; }
+    await d.load();
+    d.check();
+    if (!d.complete) throw new Error(d.issue);
+    let changed = 0, failed = 0;
+    for (const m of d.list()) {
+      if (m.user.bot || give === m.roles.cache.has(id)) continue;
+      d.check();
+      try {
+        const updated = await m.roles[give ? 'add' : 'remove'](id, 'Arc panel');
+        d.change(updated);
+        changed++;
+      } catch { failed++; }
     }
-    this.log(`${give ? '➕ Gave' : '➖ Took'} a role ${give ? 'to' : 'from'} ${n} members.`);
-    return { changed: n };
+    this.log(`${give ? '➕ Gave' : '➖ Took'} a role ${give ? 'to' : 'from'} ${changed} members. ${failed} failed.`, failed ? 'error' : 'info');
+    return { changed, failed };
   },
 
   /* ---------- members ---------- */
 
-  async memberInfo({ id }) {
-    const g = this.guild();
-    const m = await g.members.fetch(id);
+  async memberInfo({ guildId, id }) {
+    const g = selectedGuild(this, guildId), d = directory(this, g);
+    const m = await g.members.fetch({ user: id, force: true });
+    d.check();
     return {
       id: m.id, name: m.displayName, username: m.user.username, avatar: m.displayAvatarURL({ size: 128 }), bot: m.user.bot,
       created: isoOr(m.user.createdAt), joined: isoOr(m.joinedAt), boosting: isoOr(m.premiumSince), nickname: m.nickname || '',
       timedOutUntil: m.communicationDisabledUntil && m.communicationDisabledUntil > new Date() ? isoOr(m.communicationDisabledUntil) : null,
-      roles: m.roles.cache.filter(r => r.id !== g.id).sort((a, b) => b.position - a.position).map(r => ({ id: r.id, name: r.name, color: r.hexColor })),
+      roles: rolesOf(m).map(r => ({ id: r.id, name: r.name, color: r.hexColor })),
       voice: m.voice && m.voice.channel ? { id: m.voice.channel.id, name: m.voice.channel.name, muted: !!m.voice.serverMute, deafened: !!m.voice.serverDeaf } : null,
       owner: m.id === g.ownerId,
     };
   },
 
-  async setNickname({ id, nickname }) {
-    const m = await this.guild().members.fetch(id);
-    await m.setNickname(nickname ? clip(nickname, 32) : null, 'Arc panel');
+  async setNickname({ guildId, id, nickname }) {
+    const g = selectedGuild(this, guildId), d = directory(this, g);
+    const m = await g.members.fetch(id);
+    d.check();
+    d.change(await m.setNickname(nickname ? clip(nickname, 32) : null, 'Arc panel'));
     this.log(`✏️ ${nickname ? `Named ${m.user.username} "${nickname}"` : `Cleared ${m.user.username}'s nickname`}.`);
-    return this.memberInfo({ id });
+    return this.memberInfo({ guildId: g.id, id });
   },
 
-  async voiceAction({ id, action, channelId }) {
-    const m = await this.guild().members.fetch(id);
+  async voiceAction({ guildId, id, action, channelId }) {
+    const g = selectedGuild(this, guildId), m = await g.members.fetch(id);
+    directory(this, g).check();
     if (!m.voice || !m.voice.channel) throw new Error(`${m.displayName} is not in a voice channel.`);
     if (action === 'move') await m.voice.setChannel(channelId, 'Arc panel');
     else if (action === 'disconnect') await m.voice.disconnect('Arc panel');
     else if (action === 'mute' || action === 'unmute') await m.voice.setMute(action === 'mute', 'Arc panel');
     else if (action === 'deafen' || action === 'undeafen') await m.voice.setDeaf(action === 'deafen', 'Arc panel');
     this.log(`🔊 ${action} ${m.displayName}.`);
-    return this.memberInfo({ id });
+    return this.memberInfo({ guildId: g.id, id });
   },
 
-  async dmMember({ id, content }) {
-    const m = await this.guild().members.fetch(id);
+  async dmMember({ guildId, id, content }) {
+    const g = selectedGuild(this, guildId), m = await g.members.fetch(id);
+    directory(this, g).check();
     await m.send({ content: clip(content, 2000) });
     this.log(`✉️ Sent ${m.displayName} a direct message.`);
     return { ok: true };
