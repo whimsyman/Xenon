@@ -1,4 +1,4 @@
-import{d as e}from"./people-Bx8bqKrX.js";var t=t=>e(t),n=e=>e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`);function r(e,r){let i=n(e);return`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+import{d as e}from"./people-Cc5DymyK.js";var t=t=>e(t),n=e=>e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`);function r(e,r){let i=n(e);return`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${i} · Project portfolio</title><style>
 body{font:1rem/1.6 system-ui,sans-serif;color:#eff2fa;background:#0d1019;max-width:45rem;margin:auto;padding:8vh 6vw;overflow-wrap:anywhere}
 h1{font-size:clamp(2rem,6vw,4rem);line-height:1.06;letter-spacing:-.055em;margin:1rem 0 3rem}
