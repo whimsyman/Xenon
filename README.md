@@ -8,7 +8,7 @@ account carries them to every device.
 
 ## What is on it
 
-Xenon has 25 courses, 974 lessons and 2106 practice tasks and projects.
+Xenon has 29 courses, 1193 lessons and 2374 practice tasks and projects.
 Each course includes a portfolio challenge with examples you can use to check your work.
 
 Use **Learning path** for a short skills check and a suggested starting lesson.
